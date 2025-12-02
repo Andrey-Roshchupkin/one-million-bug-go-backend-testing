@@ -57,7 +57,6 @@ http://localhost:3000/api-docs
   *swagger.ts: Configures the API documentation.
 - **go-tests/**: Contains the API testing suite built with Go.
 - **README.md**: This file.
-- **Makefile**: A utility for automating common tasks (e.g., running tests, cleaning up).
 
 ---
 
@@ -74,7 +73,7 @@ This documentation will be essential for manually reproducing the bug.
 After the server is running, you can either:
 
 - **Manually reproduce the bug** by making requests to the API.
-- **Run the automated Go tests** to see the vulnerability in action. You can find instructions for running the tests in the go-tests/directory'sREADME.mdor by using theMakefile command.
+- **Run the automated Go tests** to see the vulnerability in action. You can find instructions for running the tests in the go-tests/directory's README.md.
 
 ---
 

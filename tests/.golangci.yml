@@ -1,0 +1,143 @@
+linters:
+  enable:
+    - gosec          # Security checks (SQL injection)
+    - gocognit       # Cognitive complexity
+    - errcheck       # Error handling
+    - staticcheck    # Static analysis
+    - govet          # Go vet
+    - ineffassign    # Ineffective assignments
+    - unconvert      # Unnecessary conversions
+    - misspell       # Spelling errors
+    - gofmt          # Code formatting
+    - goimports      # Import formatting
+    - gocyclo        # Cyclomatic complexity
+    - dupl           # Code duplication
+    - exportloopref  # Export loop reference
+    - gocritic       # Go code critic
+    - goconst        # Constant detection
+    - gomnd          # Magic number detection
+    - gomodguard     # Go module guard
+    - goprintffuncname # Printf function name
+    - gosec          # Security checks
+    - gosimple       # Simplification suggestions
+    - govet          # Go vet
+    - ineffassign    # Ineffective assignments
+    - interfacer     # Interface suggestions
+    - lll            # Line length
+    - maligned       # Struct alignment
+    - megacheck      # Staticcheck + gosimple
+    - nakedret       # Naked returns
+    - noctx          # Context passing
+    - nolintlint     # Nolint lint
+    - rowserrcheck   # Rows error check
+    - scopelint      # Scope lint
+    - sqlclosecheck  # SQL close check
+    - structcheck    # Struct check
+    - stylecheck     # Style check
+    - typecheck      # Type check
+    - unconvert      # Unnecessary conversions
+    - unparam        # Unused parameters
+    - unused         # Unused code
+    - varcheck       # Var check
+    - whitespace     # Whitespace
+
+linters-settings:
+  gosec:
+    # Check for SQL injection patterns
+    includes:
+      - G201 # SQL string formatting
+      - G202 # SQL string concatenation
+    excludes:
+      - G104 # Errors unhandled (we handle errors in tests)
+  gocognit:
+    min-complexity: 15 # Flag functions with complexity > 15
+  gocyclo:
+    min-complexity: 15 # Flag functions with cyclomatic complexity > 15
+  dupl:
+    threshold: 100 # Flag duplicated code blocks > 100 tokens
+  lll:
+    line-length: 120 # Flag lines longer than 120 characters
+  gomnd:
+    # Ignore magic numbers in tests
+    checks:
+      - argument
+      - case
+      - condition
+      - operation
+      - return
+    ignored-numbers:
+      - "0"      # Common in tests
+      - "1"      # Common in tests
+      - "2"      # Common in tests
+      - "100"    # Common in tests (percentages, etc.)
+      - "1000"   # Common in tests (money amounts)
+      - "5000"   # Common in tests (money amounts)
+      - "10000"  # Common in tests (money amounts)
+      - "100000" # Common in tests (money amounts)
+  gocritic:
+    enabled-tags:
+      - diagnostic
+      - experimental
+      - opinionated
+      - performance
+      - style
+    disabled-checks:
+      - dupImport # Allow duplicate imports in tests
+      - ifElseChain # Allow if-else chains in tests
+  errcheck:
+    check-type-assertions: true
+    check-blank: true
+  staticcheck:
+    checks: ["all", "-SA1019"] # All checks except deprecated
+  govet:
+    check-shadowing: true
+    enable-all: true
+
+issues:
+  # Exclude some linters from running on tests files
+  exclude-rules:
+    - path: _test\.go
+      linters:
+        - errcheck # Tests may intentionally ignore errors
+        - gosec    # Tests may use unsafe patterns
+        - gocognit # Test functions can be complex
+        - gocyclo  # Test functions can be complex
+        - dupl     # Test code can be duplicated
+        - gomnd    # Tests use magic numbers
+        - goconst  # Tests use constants
+        - goprintffuncname # Tests use printf
+        - gosimple # Tests may use simple patterns
+        - stylecheck # Tests may have different style
+        - unused   # Tests may have unused code
+        - varcheck # Tests may have unused vars
+        - structcheck # Tests may have unused struct fields
+        - interfacer # Tests may not need interfaces
+        - unparam  # Tests may have unused parameters
+        - noctx    # Tests may not need context
+        - rowserrcheck # Tests may not check row errors
+        - sqlclosecheck # Tests may not close SQL
+        - scopelint # Tests may have scope issues
+        - exportloopref # Tests may export loop refs
+        - gocritic # Tests may have different patterns
+        - gomodguard # Tests may use different modules
+        - goprintffuncname # Tests use printf
+        - lll      # Tests may have long lines
+        - maligned # Tests may have maligned structs
+        - nakedret # Tests may have naked returns
+        - nolintlint # Tests may use nolint
+        - whitespace # Tests may have whitespace issues
+  max-issues-per-linter: 0
+  max-same-issues: 0
+
+run:
+  timeout: 5m
+  tests: true
+  skip-dirs:
+    - vendor
+    - .git
+    - node_modules
+  skip-files:
+    - ".*\\.pb\\.go$"
+    - ".*\\.gen\\.go$"
+    - ".*_generated\\.go$"
+

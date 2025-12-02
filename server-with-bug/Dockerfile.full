@@ -1,0 +1,42 @@
+FROM golang:1.25-alpine
+
+RUN apk add --no-cache \
+    postgresql \
+    postgresql-contrib \
+    bash \
+    su-exec
+
+WORKDIR /app
+
+COPY go.mod go.sum ./
+RUN go mod download
+
+COPY . .
+
+ENV PGDATA=/var/lib/postgresql/data
+ENV POSTGRES_PASSWORD=postgres
+ENV POSTGRES_DB=bank_bug
+ENV POSTGRES_USER=postgres
+ENV DB_HOST=localhost
+ENV DB_PORT=5432
+ENV DB_USER=postgres
+ENV DB_PASSWORD=postgres
+ENV DB_NAME=bank_bug
+ENV DB_SSLMODE=disable
+ENV PORT=:3000
+
+EXPOSE 3000 5432
+
+CMD sh -c "mkdir -p $PGDATA /run/postgresql && chown -R postgres:postgres $PGDATA /run/postgresql && \
+           if [ ! -s $PGDATA/PG_VERSION ]; then \
+             su-exec postgres initdb -D $PGDATA && \
+             echo \"host all all 0.0.0.0/0 trust\" >> $PGDATA/pg_hba.conf && \
+             echo \"listen_addresses='*'\" >> $PGDATA/postgresql.conf; \
+           fi && \
+           su-exec postgres postgres -D $PGDATA & \
+           sleep 3 && \
+           until pg_isready -U postgres; do sleep 1; done && \
+           psql -U postgres -tc \"SELECT 1 FROM pg_database WHERE datname = 'bank_bug'\" | grep -q 1 || psql -U postgres -c \"CREATE DATABASE bank_bug\" && \
+           echo 'PostgreSQL ready. Starting server...' && \
+           go run ./cmd/server/main.go"
+

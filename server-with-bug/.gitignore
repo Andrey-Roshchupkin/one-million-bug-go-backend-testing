@@ -1,0 +1,21 @@
+# Binaries
+main
+server
+*.exe
+
+# Database files
+*.db
+*.sqlite
+*.sqlite3
+
+# Log files
+*.log
+
+# Environment files
+.env
+.env.local
+
+# Build artifacts
+*.test
+*.out
+

@@ -1,0 +1,108 @@
+package model
+
+// User represents a user in the system
+type User struct {
+	UserID   int    `json:"user_id" db:"user_id"`
+	Username string `json:"username" db:"username"`
+}
+
+// Account represents a bank account
+type Account struct {
+	AccountID   int    `json:"account_id" db:"account_id"`
+	UserID      int    `json:"user_id" db:"user_id"`
+	AccountType string `json:"account_type" db:"account_type"` // "debit" or "investment"
+	Balance     Money  `json:"balance" db:"balance"`           // stored in cents
+	Status      string `json:"status" db:"status"`             // "active" or "blocked"
+}
+
+// Card represents a card linked to an account
+type Card struct {
+	CardID     int    `json:"card_id" db:"card_id"`
+	AccountID  int    `json:"account_id" db:"account_id"`
+	CardNumber string `json:"card_number" db:"card_number"`
+	Status     string `json:"status" db:"status"` // "active" or "blocked"
+}
+
+// Transaction represents a transaction between accounts
+type Transaction struct {
+	TransactionID        int    `json:"transaction_id" db:"transaction_id"`
+	SourceAccountID      int    `json:"source_account_id" db:"source_account_id"`
+	DestinationAccountID int    `json:"destination_account_id" db:"destination_account_id"`
+	Amount               Money  `json:"amount" db:"amount"` // stored in cents
+	Status               string `json:"status" db:"status"` // "pending", "completed", "failed", "returned"
+	Timestamp            string `json:"timestamp" db:"timestamp"`
+}
+
+// AccountWithCards represents an account with its associated cards
+type AccountWithCards struct {
+	Account
+	Cards []Card `json:"cards"`
+}
+
+// UserWithAccounts represents a user with all their accounts and cards
+type UserWithAccounts struct {
+	User
+	Accounts []AccountWithCards `json:"accounts"`
+}
+
+// Request/Response models
+
+// TransferRequest represents a transfer request
+type TransferRequest struct {
+	SourceCardNumber      string  `json:"sourceCardNumber" binding:"required" example:"1234567890123456"`
+	DestinationCardNumber string  `json:"destinationCardNumber" binding:"required" example:"9876543210987654"`
+	Amount                float64 `json:"amount" binding:"required,gt=0" example:"100.50" minimum:"0.01"`
+}
+
+// CreateUserRequest represents a request to create a user
+type CreateUserRequest struct {
+	Username string `json:"username" binding:"required" example:"john_doe"`
+}
+
+// CreateUserResponse represents a response after creating a user
+type CreateUserResponse struct {
+	Message string `json:"message" example:"User created successfully"`
+	UserID  int64  `json:"userId" example:"1"`
+}
+
+// CreateAccountRequest represents a request to create an account
+type CreateAccountRequest struct {
+	UserID         int     `json:"userId" binding:"required" example:"1"`
+	AccountType    string  `json:"accountType" binding:"required,oneof=debit investment" example:"debit" enums:"debit,investment"`
+	InitialBalance float64 `json:"initialBalance" example:"1000.00"` // Will be converted to Money internally
+	CardNumber     string  `json:"cardNumber" binding:"required" example:"1234567890123456"`
+	Status         string  `json:"status" example:"active" enums:"active,blocked"`
+}
+
+// CreateAccountResponse represents a response after creating an account
+type CreateAccountResponse struct {
+	Message    string `json:"message" example:"Account and card created successfully"`
+	AccountID  int64  `json:"accountId" example:"1"`
+	CardNumber string `json:"cardNumber" example:"1234567890123456"`
+}
+
+// GenerateTestDataRequest represents a request to generate test data
+type GenerateTestDataRequest struct {
+	NumberOfUsers   int     `json:"numberOfUsers" example:"5" minimum:"1" maximum:"100"`
+	AccountsPerUser int     `json:"accountsPerUser" example:"2" minimum:"1" maximum:"10"`
+	BalanceMin      float64 `json:"balanceMin" example:"1000" minimum:"0"`
+	BalanceMax      float64 `json:"balanceMax" example:"10000" minimum:"0"`
+}
+
+// GenerateTestDataResponse represents a response after generating test data
+type GenerateTestDataResponse struct {
+	Message string `json:"message" example:"Test data generated successfully: 5 users with 2 accounts each"`
+}
+
+// ErrorResponse represents an error response
+type ErrorResponse struct {
+	Error   string `json:"error" example:"Invalid request"`
+	Details string `json:"details,omitempty" example:"Additional error details"`
+}
+
+// HealthResponse represents a health check response
+type HealthResponse struct {
+	Status    string `json:"status" example:"ok"`
+	Timestamp string `json:"timestamp" example:"2024-01-01T00:00:00Z"`
+	Uptime    int    `json:"uptime" example:"3600"`
+}

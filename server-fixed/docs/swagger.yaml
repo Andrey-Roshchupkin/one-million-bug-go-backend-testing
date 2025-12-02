@@ -1,0 +1,435 @@
+basePath: /api
+definitions:
+  main.AccountWithCards:
+    properties:
+      account_id:
+        type: integer
+      account_type:
+        description: '"debit" or "investment"'
+        type: string
+      balance:
+        type: string
+        example: "1000.50"
+      cards:
+        items:
+          $ref: '#/definitions/main.Card'
+        type: array
+      status:
+        description: '"active" or "blocked"'
+        type: string
+      user_id:
+        type: integer
+    type: object
+  main.Card:
+    properties:
+      account_id:
+        type: integer
+      card_id:
+        type: integer
+      card_number:
+        type: string
+      status:
+        description: '"active" or "blocked"'
+        type: string
+    type: object
+  main.CreateAccountRequest:
+    description: Create account request model
+    properties:
+      accountType:
+        enum:
+        - debit
+        - investment
+        example: debit
+        type: string
+      cardNumber:
+        example: "1234567890123456"
+        type: string
+      initialBalance:
+        example: "1000.00"
+        type: string
+      status:
+        enum:
+        - active
+        - blocked
+        example: active
+        type: string
+      userId:
+        example: 1
+        type: integer
+    required:
+    - accountType
+    - cardNumber
+    - userId
+    type: object
+  main.CreateAccountResponse:
+    description: Create account response model
+    properties:
+      accountId:
+        example: 1
+        type: integer
+      cardNumber:
+        example: "1234567890123456"
+        type: string
+      message:
+        example: Account and card created successfully
+        type: string
+    type: object
+  main.CreateUserRequest:
+    description: Create user request model
+    properties:
+      username:
+        example: john_doe
+        type: string
+    required:
+    - username
+    type: object
+  main.CreateUserResponse:
+    description: Create user response model
+    properties:
+      message:
+        example: User created successfully
+        type: string
+      userId:
+        example: 1
+        type: integer
+    type: object
+  main.ErrorResponse:
+    description: Error response model
+    properties:
+      details:
+        example: Additional error details
+        type: string
+      error:
+        example: Invalid request
+        type: string
+    type: object
+  main.GenerateTestDataRequest:
+    description: Generate test data request model
+    properties:
+      accountsPerUser:
+        example: 2
+        maximum: 10
+        minimum: 1
+        type: integer
+      balanceMax:
+        example: "10000.00"
+        type: string
+      balanceMin:
+        example: "1000.00"
+        type: string
+      numberOfUsers:
+        example: 5
+        maximum: 100
+        minimum: 1
+        type: integer
+    type: object
+  main.GenerateTestDataResponse:
+    description: Generate test data response model
+    properties:
+      message:
+        example: 'Test data generated successfully: 5 users with 2 accounts each'
+        type: string
+    type: object
+  main.HealthResponse:
+    description: Health check response model
+    properties:
+      status:
+        example: ok
+        type: string
+      timestamp:
+        example: "2024-01-01T00:00:00Z"
+        type: string
+      uptime:
+        example: 3600
+        type: integer
+    type: object
+  main.TransferRequest:
+    description: Transfer request model
+    properties:
+      amount:
+        example: "100.50"
+        type: string
+      destinationCardNumber:
+        example: "9876543210987654"
+        type: string
+      sourceCardNumber:
+        example: "1234567890123456"
+        type: string
+    required:
+    - amount
+    - destinationCardNumber
+    - sourceCardNumber
+    type: object
+  main.User:
+    properties:
+      user_id:
+        type: integer
+      username:
+        type: string
+    type: object
+  main.UserWithAccounts:
+    properties:
+      accounts:
+        items:
+          $ref: '#/definitions/main.AccountWithCards'
+        type: array
+      user_id:
+        type: integer
+      username:
+        type: string
+    type: object
+host: localhost:3000
+info:
+  contact: {}
+  description: API for simulating a bank transaction bug to demonstrate a logical
+    vulnerability.
+  title: Bank Vulnerability Model API
+  version: 1.0.0
+paths:
+  /accounts:
+    post:
+      consumes:
+      - application/json
+      description: Creates a new account for a user with an associated card
+      parameters:
+      - description: Account data
+        in: body
+        name: account
+        required: true
+        schema:
+          $ref: '#/definitions/main.CreateAccountRequest'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Account and card created successfully
+          schema:
+            $ref: '#/definitions/main.CreateAccountResponse'
+        "400":
+          description: Invalid input
+          schema:
+            $ref: '#/definitions/main.ErrorResponse'
+        "404":
+          description: User not found
+          schema:
+            $ref: '#/definitions/main.ErrorResponse'
+        "409":
+          description: Card number already exists
+          schema:
+            $ref: '#/definitions/main.ErrorResponse'
+        "500":
+          description: Failed to create account/card
+          schema:
+            $ref: '#/definitions/main.ErrorResponse'
+      summary: Create a new account and card
+      tags:
+      - accounts
+  /accounts/{accountId}:
+    get:
+      description: Retrieves detailed information about a specific account
+      parameters:
+      - description: Account ID
+        in: path
+        name: accountId
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Account details with cards
+          schema:
+            $ref: '#/definitions/main.AccountWithCards'
+        "404":
+          description: Account not found
+          schema:
+            $ref: '#/definitions/main.ErrorResponse'
+        "500":
+          description: Failed to get account
+          schema:
+            $ref: '#/definitions/main.ErrorResponse'
+      summary: Get account by ID
+      tags:
+      - accounts
+  /accounts/card/{cardNumber}:
+    get:
+      description: Retrieves account information using a card number
+      parameters:
+      - description: Card number
+        in: path
+        name: cardNumber
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Account details with cards
+          schema:
+            $ref: '#/definitions/main.AccountWithCards'
+        "404":
+          description: Card not found
+          schema:
+            $ref: '#/definitions/main.ErrorResponse'
+        "500":
+          description: Failed to get account by card
+          schema:
+            $ref: '#/definitions/main.ErrorResponse'
+      summary: Get account by card number
+      tags:
+      - accounts
+  /generate-test-data:
+    post:
+      consumes:
+      - application/json
+      description: Generates sample users, accounts, and cards for testing purposes
+      parameters:
+      - description: Test data parameters
+        in: body
+        name: data
+        schema:
+          $ref: '#/definitions/main.GenerateTestDataRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Test data generated successfully
+          schema:
+            $ref: '#/definitions/main.GenerateTestDataResponse'
+        "500":
+          description: Failed to generate test data
+          schema:
+            $ref: '#/definitions/main.ErrorResponse'
+      summary: Generate test data
+      tags:
+      - test-data
+  /health:
+    get:
+      description: Returns the health status of the application
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Application is healthy
+          schema:
+            $ref: '#/definitions/main.HealthResponse'
+      summary: Health check
+      tags:
+      - health
+  /transactions/transfer:
+    post:
+      consumes:
+      - application/json
+      description: Transfers funds from one account to another. Fixed version that
+        properly handles blocked accounts.
+      parameters:
+      - description: Transfer data
+        in: body
+        name: transfer
+        required: true
+        schema:
+          $ref: '#/definitions/main.TransferRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Transaction completed successfully
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "400":
+          description: Invalid transfer details or insufficient funds
+          schema:
+            $ref: '#/definitions/main.ErrorResponse'
+        "404":
+          description: One or both cards not found
+          schema:
+            $ref: '#/definitions/main.ErrorResponse'
+        "500":
+          description: Transaction failed
+          schema:
+            $ref: '#/definitions/main.ErrorResponse'
+      summary: Transfer funds between accounts
+      tags:
+      - transactions
+  /users:
+    get:
+      description: Retrieves a list of all users
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: List of users
+          schema:
+            items:
+              $ref: '#/definitions/main.User'
+            type: array
+        "500":
+          description: Failed to get users
+          schema:
+            $ref: '#/definitions/main.ErrorResponse'
+      summary: Get all users
+      tags:
+      - users
+    post:
+      consumes:
+      - application/json
+      description: Creates a new user with a unique username
+      parameters:
+      - description: User data
+        in: body
+        name: user
+        required: true
+        schema:
+          $ref: '#/definitions/main.CreateUserRequest'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: User created successfully
+          schema:
+            $ref: '#/definitions/main.CreateUserResponse'
+        "400":
+          description: Username is required
+          schema:
+            $ref: '#/definitions/main.ErrorResponse'
+        "409":
+          description: User with this username already exists
+          schema:
+            $ref: '#/definitions/main.ErrorResponse'
+        "500":
+          description: Failed to create user
+          schema:
+            $ref: '#/definitions/main.ErrorResponse'
+      summary: Create a new user
+      tags:
+      - users
+  /users/{userId}:
+    get:
+      description: Retrieves user information including all accounts and cards
+      parameters:
+      - description: User ID
+        in: path
+        name: userId
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: User data with accounts and cards
+          schema:
+            $ref: '#/definitions/main.UserWithAccounts'
+        "404":
+          description: User not found
+          schema:
+            $ref: '#/definitions/main.ErrorResponse'
+        "500":
+          description: Failed to get user data
+          schema:
+            $ref: '#/definitions/main.ErrorResponse'
+      summary: Get user by ID
+      tags:
+      - users
+swagger: "2.0"
