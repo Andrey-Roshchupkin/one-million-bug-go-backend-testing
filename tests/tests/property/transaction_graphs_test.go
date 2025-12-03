@@ -10,10 +10,6 @@ import (
 	"github.com/leanovate/gopter/gen"
 	"github.com/leanovate/gopter/prop"
 
-	"bank-bug-server-tests/client/apiclient/accounts"
-	"bank-bug-server-tests/client/apiclient/transactions"
-	"bank-bug-server-tests/client/apiclient/users"
-	"bank-bug-server-tests/client/models"
 	"tests/testtools"
 )
 
@@ -63,10 +59,7 @@ func TestTransfer_PropertyTransactionGraph(t *testing.T) {
 					for i := int64(0); i < numUsers; i++ {
 						// Create user
 						username := fmt.Sprintf("graph_user_%d_%d", i, time.Now().UnixNano())
-						params := users.NewPostUsersParams()
-						params.User = &models.MainCreateUserRequest{
-							Username: &username,
-						}
+						params := testtools.NewCreateUserParams(username)
 						resp, err := client.Users.PostUsers(params)
 						if err != nil || resp == nil || resp.Payload == nil {
 							return true // Skip if user creation failed
@@ -76,14 +69,7 @@ func TestTransfer_PropertyTransactionGraph(t *testing.T) {
 						// Create account with initial balance
 						cardNumber := testtools.GenerateUniqueCardNumber()
 						cardNumbers[i] = cardNumber
-						accountParams := accounts.NewPostAccountsParams()
-						accountParams.Account = &models.MainCreateAccountRequest{
-							UserID:         &userIDs[i],
-							AccountType:    testtools.StringPtr("debit"),
-							CardNumber:     &cardNumber,
-							InitialBalance: initialBalanceStr,
-							Status:         "active",
-						}
+						accountParams := testtools.NewCreateAccountParams(userIDs[i], "debit", cardNumber, initialBalanceStr, "active")
 						accountResp, accountErr := client.Accounts.PostAccounts(accountParams)
 						if accountErr != nil || accountResp == nil || accountResp.Payload == nil {
 							return true // Skip if account creation failed
@@ -102,12 +88,7 @@ func TestTransfer_PropertyTransactionGraph(t *testing.T) {
 						sourceIdx := int64(i)
 						destIdx := (i + 1) % numUsers
 
-						params := transactions.NewPostTransactionsTransferParams()
-						params.Transfer = &models.MainTransferRequest{
-							SourceCardNumber:      &cardNumbers[sourceIdx],
-							DestinationCardNumber: &cardNumbers[destIdx],
-							Amount:                &transferAmountStr,
-						}
+						params := testtools.NewTransferParams(cardNumbers[sourceIdx], cardNumbers[destIdx], transferAmountStr)
 						resp, err := client.Transactions.PostTransactionsTransfer(params)
 						if err != nil {
 							// Transfer failed - might be due to insufficient funds

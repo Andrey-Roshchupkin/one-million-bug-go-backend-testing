@@ -28,8 +28,11 @@ func NewTransactionService(repo *repository.Repository, logger *logrus.Logger) T
 }
 
 func (s *transactionService) Transfer(ctx context.Context, req model.TransferRequest) error {
-	// Convert float64 from API to Money (cents)
-	amount := model.NewMoneyFromFloat(req.Amount)
+	// Convert decimal string from API to Money (cents)
+	amount, err := model.NewMoneyFromString(req.Amount, 2)
+	if err != nil {
+		return fmt.Errorf("invalid amount format: %w", err)
+	}
 
 	// Minimum amount is 1 cent (0.01 dollars)
 	minAmount := model.NewMoney(0, 1)
@@ -40,14 +43,14 @@ func (s *transactionService) Transfer(ctx context.Context, req model.TransferReq
 	s.logger.WithFields(logrus.Fields{
 		"source_card":      req.SourceCardNumber,
 		"destination_card": req.DestinationCardNumber,
-		"amount":           amount.ToFloat(),
+		"amount":           amount.ToDecimalString(2),
 	}).Info("Initiating transfer")
 
 	// Get source card and account
 	sourceCard, err := s.repo.Card.FindByNumber(ctx, req.SourceCardNumber)
 	if err != nil {
 		if err == model.ErrCardNotFound {
-			return fmt.Errorf("source card not found: %w", err)
+			return model.ErrCardNotFound
 		}
 		s.logger.WithError(err).Error("Failed to get source card")
 		return fmt.Errorf("failed to get source card: %w", err)
@@ -63,7 +66,7 @@ func (s *transactionService) Transfer(ctx context.Context, req model.TransferReq
 	destCard, err := s.repo.Card.FindByNumber(ctx, req.DestinationCardNumber)
 	if err != nil {
 		if err == model.ErrCardNotFound {
-			return fmt.Errorf("destination card not found: %w", err)
+			return model.ErrCardNotFound
 		}
 		s.logger.WithError(err).Error("Failed to get destination card")
 		return fmt.Errorf("failed to get destination card: %w", err)
@@ -86,8 +89,8 @@ func (s *transactionService) Transfer(ctx context.Context, req model.TransferReq
 	if sourceAccount.Balance.Compare(amount) < 0 {
 		s.logger.WithFields(logrus.Fields{
 			"account_id": sourceAccount.AccountID,
-			"balance":    sourceAccount.Balance.ToFloat(),
-			"amount":     amount.ToFloat(),
+			"balance":    sourceAccount.Balance.ToDecimalString(2),
+			"amount":     amount.ToDecimalString(2),
 		}).Warn("Insufficient funds")
 		return model.ErrInsufficientFunds
 	}
@@ -108,8 +111,8 @@ func (s *transactionService) Transfer(ctx context.Context, req model.TransferReq
 	negativeAmount := amount.Negate()
 	s.logger.WithFields(logrus.Fields{
 		"account_id": sourceAccount.AccountID,
-		"amount":     amount.ToFloat(),
-	}).Info("[LOG]: Debiting source account")
+		"amount":     amount.ToDecimalString(2),
+	}).Info("Debiting source account")
 
 	if err := s.repo.Account.UpdateBalanceTx(ctx, tx, sourceAccount.AccountID, negativeAmount); err != nil {
 		s.logger.WithError(err).Error("Failed to debit source account")
@@ -156,17 +159,17 @@ func (s *transactionService) Transfer(ctx context.Context, req model.TransferReq
 		s.logger.WithFields(logrus.Fields{
 			"source_account_id":      sourceAccount.AccountID,
 			"destination_account_id": destAccount.AccountID,
-			"amount":                 amount.ToFloat(),
+			"amount":                 amount.ToDecimalString(2),
 		}).Warn("Transaction failed but funds were incorrectly credited to blocked account")
 
 		return fmt.Errorf("transaction failed, but funds were returned to source account and incorrectly credited to destination: %w", model.ErrAccountBlocked)
 	}
 
-	// Complete the transaction (normal flow)
+	// Credit destination account (add amount)
 	s.logger.WithFields(logrus.Fields{
 		"account_id": destAccount.AccountID,
-		"amount":     amount.ToFloat(),
-	}).Info("[LOG]: Crediting destination account")
+		"amount":     amount.ToDecimalString(2),
+	}).Info("Crediting destination account")
 
 	if err := s.repo.Account.UpdateBalanceTx(ctx, tx, destAccount.AccountID, amount); err != nil {
 		s.logger.WithError(err).Error("Failed to credit destination account")
@@ -194,7 +197,7 @@ func (s *transactionService) Transfer(ctx context.Context, req model.TransferReq
 	s.logger.WithFields(logrus.Fields{
 		"source_account_id":      sourceAccount.AccountID,
 		"destination_account_id": destAccount.AccountID,
-		"amount":                 amount.ToFloat(),
+		"amount":                 amount.ToDecimalString(2),
 	}).Info("Transfer completed successfully")
 
 	return nil

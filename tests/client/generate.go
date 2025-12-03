@@ -15,7 +15,7 @@ func main() {
 		if serverType == "" {
 			serverType = "fixed"
 		}
-		swaggerFile = fmt.Sprintf("../../server-%s/docs/swagger.json", serverType)
+		swaggerFile = fmt.Sprintf("../server-%s/docs/swagger.json", serverType)
 	}
 
 	absPath, err := filepath.Abs(swaggerFile)

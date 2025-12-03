@@ -18,24 +18,30 @@ type Database struct {
 
 // NewDatabase creates a new database connection for testing
 // Always uses testcontainers for isolation
-func NewDatabase(t *testing.T, cfg Config) (*Database, error) {
-	t.Helper()
+func NewDatabase(tb testing.TB, cfg Config) (*Database, error) {
+	tb.Helper()
 
 	ctx := context.Background()
-	pgContainer, err := StartPostgreSQLContainer(ctx, t)
+	pgContainer, err := StartPostgreSQLContainer(ctx, tb)
 	if err != nil {
 		return nil, fmt.Errorf("failed to start PostgreSQL container: %w", err)
 	}
 
 	connStr := pgContainer.ConnectionString()
 
-	// Register cleanup
-	t.Cleanup(func() {
-		cleanupCtx := context.Background()
-		if err := pgContainer.Terminate(cleanupCtx); err != nil {
-			t.Logf("failed to terminate PostgreSQL container: %v", err)
-		}
-	})
+	// Register cleanup (only works with *testing.T, not *testing.B)
+	if t, ok := tb.(interface{ Cleanup(func()) }); ok {
+		t.Cleanup(func() {
+			logger := GetTestLogger(tb)
+			cleanupCtx := context.Background()
+			if err := pgContainer.Terminate(cleanupCtx); err != nil {
+				logger.Warn().Err(err).Msg("Failed to terminate PostgreSQL container")
+				tb.Logf("failed to terminate PostgreSQL container: %v", err)
+			} else {
+				logger.Debug().Msg("PostgreSQL container terminated")
+			}
+		})
+	}
 
 	db, err := sql.Open("postgres", connStr)
 	if err != nil {
@@ -77,17 +83,19 @@ func (d *Database) DBConfig() (host string, port int, user string, password stri
 }
 
 // WithTx executes a function within a transaction that is rolled back
-func (d *Database) WithTx(t *testing.T, fn func(tx *sql.Tx)) {
-	t.Helper()
+func (d *Database) WithTx(tb testing.TB, fn func(tx *sql.Tx)) {
+	tb.Helper()
 
 	tx, err := d.db.Begin()
 	if err != nil {
-		t.Fatalf("failed to begin transaction: %v", err)
+		tb.Fatalf("failed to begin transaction: %v", err)
 	}
 
 	defer func() {
 		if err := tx.Rollback(); err != nil {
-			t.Logf("failed to rollback transaction: %v", err)
+			logger := GetTestLogger(tb)
+			logger.Warn().Err(err).Msg("Failed to rollback transaction")
+			tb.Logf("failed to rollback transaction: %v", err)
 		}
 	}()
 

@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"bank-bug-server/internal/model"
+
 	"github.com/gin-gonic/gin"
 	"github.com/sirupsen/logrus"
 )
@@ -41,4 +42,3 @@ func (h *HealthHandler) Health(c *gin.Context) {
 		Uptime:    int(time.Since(h.startTime).Seconds()),
 	})
 }
-

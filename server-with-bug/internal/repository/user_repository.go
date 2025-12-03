@@ -79,3 +79,4 @@ func (r *userRepository) Exists(ctx context.Context, username string) (bool, err
 	}
 	return exists, nil
 }
+

@@ -8,9 +8,6 @@ import (
 	"github.com/leanovate/gopter/gen"
 	"github.com/leanovate/gopter/prop"
 
-	"bank-bug-server-tests/client/apiclient/accounts"
-	"bank-bug-server-tests/client/apiclient/transactions"
-	"bank-bug-server-tests/client/models"
 	"tests/testtools"
 )
 
@@ -63,28 +60,14 @@ func TestTransfer_PropertyBalanceConsistency(t *testing.T) {
 					client := setup.Client
 
 					// Create source account
-					sourceParams := accounts.NewPostAccountsParams()
-					sourceParams.Account = &models.MainCreateAccountRequest{
-						UserID:         &userID1,
-						AccountType:    testtools.StringPtr("debit"),
-						CardNumber:     &sourceCardNumber,
-						InitialBalance: sourceBalanceStr,
-						Status:         "active",
-					}
+					sourceParams := testtools.NewCreateAccountParams(userID1, "debit", sourceCardNumber, sourceBalanceStr, "active")
 					sourceResp, sourceErr := client.Accounts.PostAccounts(sourceParams)
 					if sourceErr != nil || sourceResp == nil || sourceResp.Payload == nil {
 						return true // Skip if account creation failed
 					}
 
 					// Create destination account
-					destParams := accounts.NewPostAccountsParams()
-					destParams.Account = &models.MainCreateAccountRequest{
-						UserID:         &userID2,
-						AccountType:    testtools.StringPtr("debit"),
-						CardNumber:     &destCardNumber,
-						InitialBalance: destBalanceStr,
-						Status:         "active",
-					}
+					destParams := testtools.NewCreateAccountParams(userID2, "debit", destCardNumber, destBalanceStr, "active")
 					destResp, destErr := client.Accounts.PostAccounts(destParams)
 					if destErr != nil || destResp == nil || destResp.Payload == nil {
 						return true // Skip if account creation failed
@@ -97,12 +80,7 @@ func TestTransfer_PropertyBalanceConsistency(t *testing.T) {
 					}
 
 					// Perform transfer
-					params := transactions.NewPostTransactionsTransferParams()
-					params.Transfer = &models.MainTransferRequest{
-						SourceCardNumber:      &sourceCardNumber,
-						DestinationCardNumber: &destCardNumber,
-						Amount:                &transferAmountStr,
-					}
+					params := testtools.NewTransferParams(sourceCardNumber, destCardNumber, transferAmountStr)
 					_, err = client.Transactions.PostTransactionsTransfer(params)
 
 					// If transfer failed (e.g., insufficient funds), skip this test case
@@ -178,14 +156,7 @@ func TestTransfer_PropertyNoNegativeBalances(t *testing.T) {
 					client := setup.Client
 
 					// Create source account
-					sourceParams := accounts.NewPostAccountsParams()
-					sourceParams.Account = &models.MainCreateAccountRequest{
-						UserID:         &userID1,
-						AccountType:    testtools.StringPtr("debit"),
-						CardNumber:     &sourceCardNumber,
-						InitialBalance: sourceBalanceStr,
-						Status:         "active",
-					}
+					sourceParams := testtools.NewCreateAccountParams(userID1, "debit", sourceCardNumber, sourceBalanceStr, "active")
 					sourceResp, sourceErr := client.Accounts.PostAccounts(sourceParams)
 					if sourceErr != nil || sourceResp == nil || sourceResp.Payload == nil {
 						return true // Skip if account creation failed
@@ -193,14 +164,7 @@ func TestTransfer_PropertyNoNegativeBalances(t *testing.T) {
 					sourceAccountID := sourceResp.Payload.AccountID
 
 					// Create destination account
-					destParams := accounts.NewPostAccountsParams()
-					destParams.Account = &models.MainCreateAccountRequest{
-						UserID:         &userID2,
-						AccountType:    testtools.StringPtr("debit"),
-						CardNumber:     &destCardNumber,
-						InitialBalance: destBalanceStr,
-						Status:         "active",
-					}
+					destParams := testtools.NewCreateAccountParams(userID2, "debit", destCardNumber, destBalanceStr, "active")
 					destResp, destErr := client.Accounts.PostAccounts(destParams)
 					if destErr != nil || destResp == nil || destResp.Payload == nil {
 						return true // Skip if account creation failed
@@ -208,12 +172,7 @@ func TestTransfer_PropertyNoNegativeBalances(t *testing.T) {
 					destAccountID := destResp.Payload.AccountID
 
 					// Perform transfer
-					params := transactions.NewPostTransactionsTransferParams()
-					params.Transfer = &models.MainTransferRequest{
-						SourceCardNumber:      &sourceCardNumber,
-						DestinationCardNumber: &destCardNumber,
-						Amount:                &transferAmountStr,
-					}
+					params := testtools.NewTransferParams(sourceCardNumber, destCardNumber, transferAmountStr)
 					_, err := client.Transactions.PostTransactionsTransfer(params)
 
 					// If transfer failed, skip this test case
@@ -288,14 +247,7 @@ func TestTransfer_PropertyIdempotency(t *testing.T) {
 					destBalanceStr := testtools.NewMoney(1000, 0).ToDecimalString(2) // Fixed 1000.0 for destination
 
 					// Create source account
-					sourceParams := accounts.NewPostAccountsParams()
-					sourceParams.Account = &models.MainCreateAccountRequest{
-						UserID:         &userID1,
-						AccountType:    testtools.StringPtr("debit"),
-						CardNumber:     &sourceCardNumber,
-						InitialBalance: sourceBalanceStr,
-						Status:         "active",
-					}
+					sourceParams := testtools.NewCreateAccountParams(userID1, "debit", sourceCardNumber, sourceBalanceStr, "active")
 					sourceResp, sourceErr := client.Accounts.PostAccounts(sourceParams)
 					if sourceErr != nil || sourceResp == nil || sourceResp.Payload == nil {
 						return true // Skip if account creation failed
@@ -303,14 +255,7 @@ func TestTransfer_PropertyIdempotency(t *testing.T) {
 					sourceAccountID := sourceResp.Payload.AccountID
 
 					// Create destination account
-					destParams := accounts.NewPostAccountsParams()
-					destParams.Account = &models.MainCreateAccountRequest{
-						UserID:         &userID2,
-						AccountType:    testtools.StringPtr("debit"),
-						CardNumber:     &destCardNumber,
-						InitialBalance: destBalanceStr,
-						Status:         "active",
-					}
+					destParams := testtools.NewCreateAccountParams(userID2, "debit", destCardNumber, destBalanceStr, "active")
 					destResp, destErr := client.Accounts.PostAccounts(destParams)
 					if destErr != nil || destResp == nil || destResp.Payload == nil {
 						return true // Skip if account creation failed
@@ -320,12 +265,7 @@ func TestTransfer_PropertyIdempotency(t *testing.T) {
 					// Get initial balances (not used in this property test, but kept for potential future use)
 
 					// Perform first transfer
-					params := transactions.NewPostTransactionsTransferParams()
-					params.Transfer = &models.MainTransferRequest{
-						SourceCardNumber:      &sourceCardNumber,
-						DestinationCardNumber: &destCardNumber,
-						Amount:                &transferAmountStr,
-					}
+					params := testtools.NewTransferParams(sourceCardNumber, destCardNumber, transferAmountStr)
 					_, err1 := client.Transactions.PostTransactionsTransfer(params)
 
 					// If first transfer failed, skip
@@ -376,6 +316,135 @@ func TestTransfer_PropertyIdempotency(t *testing.T) {
 			))
 
 			properties.TestingRun(t)
+		}),
+	)
+}
+
+func TestTransfer_PairwiseAccountStatuses(t *testing.T) {
+	allure.Test(t,
+		allure.Description("Pairwise test: All combinations of account statuses (active/blocked) - ensures total balance consistency"),
+		allure.Action(func() {
+			// Setup
+			setup := testtools.SetupTest(t)
+
+			// Create test users (reused for all test cases)
+			userID1, _ := testtools.CreateTestUser(t, setup.Env)
+			userID2, _ := testtools.CreateTestUser(t, setup.Env)
+
+			// Pairwise test cases: all combinations of source and destination account statuses
+			// This ensures deterministic coverage of all status combinations (2x2 = 4 cases)
+			testCases := []struct {
+				name                string
+				sourceStatus        string
+				destStatus          string
+				expectTransferError bool
+				expectBalanceChange bool
+			}{
+				{
+					name:                "active_to_active",
+					sourceStatus:        "active",
+					destStatus:          "active",
+					expectTransferError: false,
+					expectBalanceChange: true,
+				},
+				{
+					name:                "active_to_blocked",
+					sourceStatus:        "active",
+					destStatus:          "blocked",
+					expectTransferError: true,
+					expectBalanceChange: false, // Should not change, but bug causes it to change
+				},
+				{
+					name:                "blocked_to_active",
+					sourceStatus:        "blocked",
+					destStatus:          "active",
+					expectTransferError: true, // Blocked source account should not allow transfers
+					expectBalanceChange: false,
+				},
+				{
+					name:                "blocked_to_blocked",
+					sourceStatus:        "blocked",
+					destStatus:          "blocked",
+					expectTransferError: true,
+					expectBalanceChange: false,
+				},
+			}
+
+			// Run each test case
+			for _, tc := range testCases {
+				t.Run(tc.name, func(t *testing.T) {
+					// Generate unique card numbers for this test case
+					sourceCardNumber := testtools.GenerateUniqueCardNumber()
+					destCardNumber := testtools.GenerateUniqueCardNumber()
+
+					// Create accounts with specified statuses
+					sourceAccountID, _ := testtools.CreateTestAccountWithCard(
+						t, setup.Env, userID1, "debit",
+						testtools.NewMoney(1000, 0), sourceCardNumber, tc.sourceStatus)
+					destAccountID, _ := testtools.CreateTestAccountWithCard(
+						t, setup.Env, userID2, "debit",
+						testtools.NewMoney(500, 0), destCardNumber, tc.destStatus)
+
+					// Get initial balances and total balance
+					initialSourceBalance := testtools.GetAccountBalanceMoney(t, setup.Env.Database.DB(), sourceAccountID)
+					initialDestBalance := testtools.GetAccountBalanceMoney(t, setup.Env.Database.DB(), destAccountID)
+					initialTotalBalance := testtools.GetTotalBalanceMoney(t, setup.Env.Database.DB())
+
+					// Prepare transfer request
+					transferAmountMoney := testtools.NewMoney(100, 0)
+					transferAmountStr := transferAmountMoney.ToDecimalString(2)
+					params := testtools.NewTransferParams(sourceCardNumber, destCardNumber, transferAmountStr)
+
+					// Perform transfer
+					client := setup.Client
+					resp, err := client.Transactions.PostTransactionsTransfer(params)
+
+					// Get final balances
+					finalSourceBalance := testtools.GetAccountBalanceMoney(t, setup.Env.Database.DB(), sourceAccountID)
+					finalDestBalance := testtools.GetAccountBalanceMoney(t, setup.Env.Database.DB(), destAccountID)
+					finalTotalBalance := testtools.GetTotalBalanceMoney(t, setup.Env.Database.DB())
+
+					// Verify error expectation
+					if tc.expectTransferError {
+						if err == nil {
+							t.Errorf("transfer should fail for %s -> %s, but got no error", tc.sourceStatus, tc.destStatus)
+						}
+					} else {
+						if err != nil {
+							t.Fatalf("transfer should succeed for %s -> %s, but got error: %v", tc.sourceStatus, tc.destStatus, err)
+						}
+						if resp != nil {
+							testtools.AssertTransferResponse(t, resp)
+						}
+					}
+
+					// Verify balance changes
+					if tc.expectBalanceChange {
+						// Balances should change correctly
+						expectedSourceBalance := initialSourceBalance.Sub(transferAmountMoney)
+						expectedDestBalance := initialDestBalance.Add(transferAmountMoney)
+						testtools.VerifyAccountBalanceWithMoney(t, setup.Env.Database.DB(), sourceAccountID, expectedSourceBalance)
+						testtools.VerifyAccountBalanceWithMoney(t, setup.Env.Database.DB(), destAccountID, expectedDestBalance)
+					} else {
+						// Balances should NOT change on error
+						if finalSourceBalance.Compare(initialSourceBalance) != 0 {
+							t.Errorf("source balance should not change on error: expected %s, got %s",
+								initialSourceBalance, finalSourceBalance)
+						}
+						if finalDestBalance.Compare(initialDestBalance) != 0 {
+							t.Errorf("destination balance should not change on error: expected %s, got %s",
+								initialDestBalance, finalDestBalance)
+						}
+					}
+
+					// CRITICAL: Verify total balance consistency (banking invariant)
+					// This is the key property that should ALWAYS hold, regardless of account statuses
+					testtools.VerifyBalanceConsistencyWithMoney(t, setup.Env.Database.DB(), initialTotalBalance, finalTotalBalance)
+
+					// Verify no negative balances
+					testtools.VerifyNoNegativeBalances(t, setup.Env.Database.DB())
+				})
+			}
 		}),
 	)
 }

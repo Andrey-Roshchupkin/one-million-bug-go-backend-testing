@@ -3,8 +3,11 @@ package testtools
 import (
 	"database/sql"
 	"fmt"
+	"reflect"
 	"testing"
 	"time"
+
+	"github.com/go-openapi/runtime"
 
 	"bank-bug-server-tests/client/apiclient/accounts"
 	"bank-bug-server-tests/client/apiclient/health"
@@ -12,6 +15,234 @@ import (
 	"bank-bug-server-tests/client/apiclient/users"
 	"bank-bug-server-tests/client/models"
 )
+
+// getStatusCodeFromError extracts HTTP status code from error
+// Works with *runtime.APIError and go-swagger response types (PostAccountsBadRequest, etc.)
+func getStatusCodeFromError(err error) (int, bool) {
+	if err == nil {
+		return 0, false
+	}
+
+	// Try runtime.APIError first
+	if apiErr, ok := err.(*runtime.APIError); ok {
+		return apiErr.Code, true
+	}
+
+	// Try to get Code() method using reflection (for go-swagger response types)
+	// First try on the error value itself (might be a pointer)
+	errValue := reflect.ValueOf(err)
+	codeMethod := errValue.MethodByName("Code")
+	if !codeMethod.IsValid() && errValue.Kind() == reflect.Ptr {
+		// If it's a pointer and method not found, try on the value
+		errValue = errValue.Elem()
+		codeMethod = errValue.MethodByName("Code")
+	}
+
+	if codeMethod.IsValid() && codeMethod.Type().NumIn() == 0 && codeMethod.Type().NumOut() == 1 {
+		results := codeMethod.Call(nil)
+		if len(results) == 1 {
+			if code, ok := results[0].Interface().(int); ok {
+				return code, true
+			}
+		}
+	}
+
+	return 0, false
+}
+
+// Standard assertion functions using testing.TB interface
+// All assertions use standard Go code (if/else with tb.Errorf/tb.Fatalf)
+// No magic BDD frameworks - just plain Go
+
+// ExpectNil checks that value is nil
+// Handles both typed and untyped nil values correctly
+func ExpectNil(tb testing.TB, value interface{}, msg string, args ...interface{}) {
+	tb.Helper()
+	if value == nil {
+		return
+	}
+
+	// Check if it's a typed nil (e.g., (*Type)(nil))
+	rv := reflect.ValueOf(value)
+	if rv.Kind() == reflect.Ptr && rv.IsNil() {
+		return
+	}
+	if rv.Kind() == reflect.Interface && rv.IsNil() {
+		return
+	}
+
+	formattedMsg := fmt.Sprintf(msg, args...)
+	tb.Errorf("expected nil, got %v: %s", value, formattedMsg)
+}
+
+// ExpectNotNil checks that value is not nil
+func ExpectNotNil(tb testing.TB, value interface{}, msg string, args ...interface{}) {
+	tb.Helper()
+	if value == nil {
+		formattedMsg := fmt.Sprintf(msg, args...)
+		tb.Errorf("expected non-nil value, got nil: %s", formattedMsg)
+	}
+}
+
+// ExpectError checks that error is not nil
+func ExpectError(tb testing.TB, err error, msg string, args ...interface{}) {
+	tb.Helper()
+	if err == nil {
+		formattedMsg := fmt.Sprintf(msg, args...)
+		tb.Errorf("expected error, got nil: %s", formattedMsg)
+	}
+}
+
+// ExpectEqual checks that expected equals actual
+func ExpectEqual(tb testing.TB, expected, actual interface{}, msg string, args ...interface{}) {
+	tb.Helper()
+	if !reflect.DeepEqual(expected, actual) {
+		formattedMsg := fmt.Sprintf(msg, args...)
+		tb.Errorf("expected %v, got %v: %s", expected, actual, formattedMsg)
+	}
+}
+
+// ExpectNotEqual checks that expected does not equal actual
+func ExpectNotEqual(tb testing.TB, expected, actual interface{}, msg string, args ...interface{}) {
+	tb.Helper()
+	if reflect.DeepEqual(expected, actual) {
+		formattedMsg := fmt.Sprintf(msg, args...)
+		tb.Errorf("expected values to differ, but both are %v: %s", expected, formattedMsg)
+	}
+}
+
+// ExpectTrue checks that condition is true
+func ExpectTrue(tb testing.TB, condition bool, msg string, args ...interface{}) {
+	tb.Helper()
+	if !condition {
+		formattedMsg := fmt.Sprintf(msg, args...)
+		tb.Errorf("expected condition to be true: %s", formattedMsg)
+	}
+}
+
+// ExpectFalse checks that condition is false
+func ExpectFalse(tb testing.TB, condition bool, msg string, args ...interface{}) {
+	tb.Helper()
+	if condition {
+		formattedMsg := fmt.Sprintf(msg, args...)
+		tb.Errorf("expected condition to be false: %s", formattedMsg)
+	}
+}
+
+// ExpectGreaterThan checks that actual > expected
+func ExpectGreaterThan(tb testing.TB, actual, expected int64, msg string, args ...interface{}) {
+	tb.Helper()
+	if actual <= expected {
+		formattedMsg := fmt.Sprintf(msg, args...)
+		tb.Errorf("expected %d > %d: %s", actual, expected, formattedMsg)
+	}
+}
+
+// ExpectGreaterThanOrEqual checks that actual >= expected
+func ExpectGreaterThanOrEqual(tb testing.TB, actual, expected int64, msg string, args ...interface{}) {
+	tb.Helper()
+	if actual < expected {
+		formattedMsg := fmt.Sprintf(msg, args...)
+		tb.Errorf("expected %d >= %d: %s", actual, expected, formattedMsg)
+	}
+}
+
+// ExpectLessThan checks that actual < expected
+func ExpectLessThan(tb testing.TB, actual, expected int64, msg string, args ...interface{}) {
+	tb.Helper()
+	if actual >= expected {
+		formattedMsg := fmt.Sprintf(msg, args...)
+		tb.Errorf("expected %d < %d: %s", actual, expected, formattedMsg)
+	}
+}
+
+// ExpectLessThanOrEqual checks that actual <= expected
+func ExpectLessThanOrEqual(tb testing.TB, actual, expected int64, msg string, args ...interface{}) {
+	tb.Helper()
+	if actual > expected {
+		formattedMsg := fmt.Sprintf(msg, args...)
+		tb.Errorf("expected %d <= %d: %s", actual, expected, formattedMsg)
+	}
+}
+
+// ExpectAPIError checks that an error has the expected status code
+// Works with both *runtime.APIError and go-swagger response types (PostAccountsBadRequest, etc.)
+func ExpectAPIError(tb testing.TB, err error, expectedCode int, msg string, args ...interface{}) {
+	tb.Helper()
+	if err == nil {
+		formattedMsg := fmt.Sprintf(msg, args...)
+		tb.Errorf("expected error with status code %d, got nil: %s", expectedCode, formattedMsg)
+		return
+	}
+
+	actualCode, ok := getStatusCodeFromError(err)
+	if !ok {
+		formattedMsg := fmt.Sprintf(msg, args...)
+		tb.Errorf("expected error with Code() method (APIError or go-swagger response), got %T: %s", err, formattedMsg)
+		return
+	}
+
+	if actualCode != expectedCode {
+		formattedMsg := fmt.Sprintf(msg, args...)
+		tb.Errorf("expected status code %d, got %d: %s", expectedCode, actualCode, formattedMsg)
+	}
+}
+
+// ExpectAPIErrorRange checks that an error has status code in the expected range
+// Works with both *runtime.APIError and go-swagger response types (PostAccountsBadRequest, etc.)
+func ExpectAPIErrorRange(tb testing.TB, err error, minCode int, maxCode int, msg string, args ...interface{}) {
+	tb.Helper()
+	if err == nil {
+		formattedMsg := fmt.Sprintf(msg, args...)
+		tb.Errorf("expected error with status code in range [%d, %d), got nil: %s", minCode, maxCode, formattedMsg)
+		return
+	}
+
+	actualCode, ok := getStatusCodeFromError(err)
+	if !ok {
+		formattedMsg := fmt.Sprintf(msg, args...)
+		tb.Errorf("expected error with Code() method (APIError or go-swagger response), got %T: %s", err, formattedMsg)
+		return
+	}
+
+	if actualCode < minCode {
+		formattedMsg := fmt.Sprintf(msg, args...)
+		tb.Errorf("expected status code >= %d, got %d: %s", minCode, actualCode, formattedMsg)
+	}
+	if maxCode > 0 && actualCode >= maxCode {
+		formattedMsg := fmt.Sprintf(msg, args...)
+		tb.Errorf("expected status code < %d, got %d: %s", maxCode, actualCode, formattedMsg)
+	}
+}
+
+// convertInterfaceToInt64 converts a PostgreSQL BIGINT value (which may be returned as various types) to int64
+// This eliminates code duplication across multiple functions that need to parse balance/amount values
+func convertInterfaceToInt64(value interface{}) (int64, error) {
+	switch v := value.(type) {
+	case int64:
+		return v, nil
+	case int32:
+		return int64(v), nil
+	case int:
+		return int64(v), nil
+	case []uint8:
+		// PostgreSQL returns BIGINT as []uint8 (string) in some cases
+		var i int64
+		if _, err := fmt.Sscanf(string(v), "%d", &i); err != nil {
+			return 0, fmt.Errorf("failed to parse value %v as int64: %w", string(v), err)
+		}
+		return i, nil
+	case string:
+		// PostgreSQL may return BIGINT as string
+		var i int64
+		if _, err := fmt.Sscanf(v, "%d", &i); err != nil {
+			return 0, fmt.Errorf("failed to parse value %v as int64: %w", v, err)
+		}
+		return i, nil
+	default:
+		return 0, fmt.Errorf("unexpected value type %T: %v", value, value)
+	}
+}
 
 // ParseMoneyFromString parses a decimal string (e.g., "123.45") into Money
 func ParseMoneyFromString(s string) (Money, error) {
@@ -28,82 +259,74 @@ func MustParseMoneyFromString(s string) Money {
 }
 
 // AssertHealthResponse validates a health response wrapper
-func AssertHealthResponse(t *testing.T, resp *health.GetHealthOK) {
-	t.Helper()
+func AssertHealthResponse(tb testing.TB, resp *health.GetHealthOK) {
+	tb.Helper()
 
 	if resp == nil {
-		t.Fatal("health response should not be nil")
+		tb.Fatal("health response should not be nil")
 	}
 
 	if resp.Payload == nil {
-		t.Fatal("health response payload should not be nil")
+		tb.Fatal("health response payload should not be nil")
 	}
 
-	AssertHealthPayload(t, resp.Payload.Status, resp.Payload.Timestamp, int(resp.Payload.Uptime))
+	AssertHealthPayload(tb, resp.Payload.Status, resp.Payload.Timestamp, int(resp.Payload.Uptime))
 }
 
 // AssertHealthPayload validates a health response payload
-func AssertHealthPayload(t *testing.T, status string, timestamp string, uptime int) {
-	t.Helper()
+func AssertHealthPayload(tb testing.TB, status string, timestamp string, uptime int) {
+	tb.Helper()
 
 	if status != "ok" {
-		t.Errorf("expected status 'ok', got '%s'", status)
+		tb.Errorf("expected status 'ok', got '%s'", status)
 	}
 
 	if timestamp == "" {
-		t.Error("timestamp should not be empty")
+		tb.Error("timestamp should not be empty")
 	} else {
 		// Validate timestamp format (RFC3339)
 		_, err := time.Parse(time.RFC3339, timestamp)
 		if err != nil {
-			t.Errorf("invalid timestamp format: %v", err)
+			tb.Errorf("invalid timestamp format: %v", err)
 		}
 	}
 
 	if uptime < 0 {
-		t.Errorf("uptime should be non-negative, got %d", uptime)
+		tb.Errorf("uptime should be non-negative, got %d", uptime)
 	}
-}
-
-// AssertNoDBChanges checks that a database query returns no rows
-// This is used to verify that read-only operations don't modify data
-func AssertNoDBChanges(t *testing.T, query string, args ...interface{}) {
-	t.Helper()
-	// This will be implemented when we have database access in assertions
-	// For now, it's a placeholder
 }
 
 // AssertCreateUserResponse validates a create user response wrapper
-func AssertCreateUserResponse(t *testing.T, resp *users.PostUsersCreated) {
-	t.Helper()
+func AssertCreateUserResponse(tb testing.TB, resp *users.PostUsersCreated) {
+	tb.Helper()
 
 	if resp == nil {
-		t.Fatal("create user response should not be nil")
+		tb.Fatal("create user response should not be nil")
 	}
 
 	if resp.Payload == nil {
-		t.Fatal("create user response payload should not be nil")
+		tb.Fatal("create user response payload should not be nil")
 	}
 
-	AssertCreateUserPayload(t, resp.Payload.Message, resp.Payload.UserID)
+	AssertCreateUserPayload(tb, resp.Payload.Message, resp.Payload.UserID)
 }
 
 // AssertCreateUserPayload validates a create user response payload
-func AssertCreateUserPayload(t *testing.T, message string, userID int64) {
-	t.Helper()
+func AssertCreateUserPayload(tb testing.TB, message string, userID int64) {
+	tb.Helper()
 
 	if message == "" {
-		t.Error("message should not be empty")
+		tb.Error("message should not be empty")
 	}
 
 	if userID <= 0 {
-		t.Errorf("userID should be positive, got %d", userID)
+		tb.Errorf("userID should be positive, got %d", userID)
 	}
 }
 
 // GetDBSnapshot captures a snapshot of database state for comparison
-func GetDBSnapshot(t *testing.T, db *sql.DB) map[string]int {
-	t.Helper()
+func GetDBSnapshot(tb testing.TB, db *sql.DB) map[string]int {
+	tb.Helper()
 
 	snapshot := make(map[string]int)
 
@@ -114,7 +337,7 @@ func GetDBSnapshot(t *testing.T, db *sql.DB) map[string]int {
 		var count int
 		query := fmt.Sprintf(QueryCountTableRecords, table)
 		if err := db.QueryRow(query).Scan(&count); err != nil {
-			t.Fatalf("failed to count records in %s: %v", table, err)
+			tb.Fatalf("failed to count records in %s: %v", table, err)
 		}
 		snapshot[table] = count
 	}
@@ -123,29 +346,29 @@ func GetDBSnapshot(t *testing.T, db *sql.DB) map[string]int {
 }
 
 // VerifyNoDBChanges compares two snapshots and fails if they differ
-func VerifyNoDBChanges(t *testing.T, initial, final map[string]int) {
-	t.Helper()
+func VerifyNoDBChanges(tb testing.TB, initial, final map[string]int) {
+	tb.Helper()
 
 	for table, initialCount := range initial {
 		finalCount, exists := final[table]
 		if !exists {
-			t.Errorf("table %s missing in final snapshot", table)
+			tb.Errorf("table %s missing in final snapshot", table)
 			continue
 		}
 
 		if initialCount != finalCount {
-			t.Errorf("table %s: record count changed from %d to %d (operation should not modify database)",
+			tb.Errorf("table %s: record count changed from %d to %d (operation should not modify database)",
 				table, initialCount, finalCount)
 		}
 	}
 }
 
 // AssertGetUsersResponse validates a get users response wrapper
-func AssertGetUsersResponse(t *testing.T, resp *users.GetUsersOK) {
-	t.Helper()
+func AssertGetUsersResponse(tb testing.TB, resp *users.GetUsersOK) {
+	tb.Helper()
 
 	if resp == nil {
-		t.Fatal("get users response should not be nil")
+		tb.Fatal("get users response should not be nil")
 	}
 
 	// Payload can be nil for empty array, but we should initialize it as empty slice
@@ -154,133 +377,133 @@ func AssertGetUsersResponse(t *testing.T, resp *users.GetUsersOK) {
 		resp.Payload = []*models.MainUser{}
 	}
 
-	AssertGetUsersPayload(t, resp.Payload)
+	AssertGetUsersPayload(tb, resp.Payload)
 }
 
 // AssertGetUsersPayload validates a get users response payload
-func AssertGetUsersPayload(t *testing.T, users []*models.MainUser) {
-	t.Helper()
+func AssertGetUsersPayload(tb testing.TB, users []*models.MainUser) {
+	tb.Helper()
 
 	if users == nil {
-		t.Error("users list should not be nil")
+		tb.Error("users list should not be nil")
 		return
 	}
 
 	// Users list can be empty, but each user should have valid data
 	for i, user := range users {
 		if user == nil {
-			t.Errorf("user at index %d should not be nil", i)
+			tb.Errorf("user at index %d should not be nil", i)
 			continue
 		}
 		if user.UserID <= 0 {
-			t.Errorf("user at index %d: userID should be positive, got %d", i, user.UserID)
+			tb.Errorf("user at index %d: userID should be positive, got %d", i, user.UserID)
 		}
 		if user.Username == "" {
-			t.Errorf("user at index %d: username should not be empty", i)
+			tb.Errorf("user at index %d: username should not be empty", i)
 		}
 	}
 }
 
 // AssertGetUserByIDResponse validates a get user by ID response wrapper
-func AssertGetUserByIDResponse(t *testing.T, resp *users.GetUsersUserIDOK) {
-	t.Helper()
+func AssertGetUserByIDResponse(tb testing.TB, resp *users.GetUsersUserIDOK) {
+	tb.Helper()
 
 	if resp == nil {
-		t.Fatal("get user by ID response should not be nil")
+		tb.Fatal("get user by ID response should not be nil")
 	}
 
 	if resp.Payload == nil {
-		t.Fatal("get user by ID response payload should not be nil")
+		tb.Fatal("get user by ID response payload should not be nil")
 	}
 
-	AssertGetUserByIDPayload(t, resp.Payload)
+	AssertGetUserByIDPayload(tb, resp.Payload)
 }
 
 // AssertGetUserByIDPayload validates a get user by ID response payload
-func AssertGetUserByIDPayload(t *testing.T, user *models.MainUserWithAccounts) {
-	t.Helper()
+func AssertGetUserByIDPayload(tb testing.TB, user *models.MainUserWithAccounts) {
+	tb.Helper()
 
 	if user == nil {
-		t.Error("user should not be nil")
+		tb.Error("user should not be nil")
 		return
 	}
 
 	if user.UserID <= 0 {
-		t.Errorf("userID should be positive, got %d", user.UserID)
+		tb.Errorf("userID should be positive, got %d", user.UserID)
 	}
 
 	if user.Username == "" {
-		t.Error("username should not be empty")
+		tb.Error("username should not be empty")
 	}
 
 	// Accounts can be nil or empty, but if present, should be valid
 	if user.Accounts != nil {
 		for i, account := range user.Accounts {
 			if account == nil {
-				t.Errorf("account at index %d should not be nil", i)
+				tb.Errorf("account at index %d should not be nil", i)
 				continue
 			}
 			if account.AccountID <= 0 {
-				t.Errorf("account at index %d: accountID should be positive, got %d", i, account.AccountID)
+				tb.Errorf("account at index %d: accountID should be positive, got %d", i, account.AccountID)
 			}
 		}
 	}
 }
 
 // VerifyUserInDB checks that the user exists in the database with correct data
-func VerifyUserInDB(t *testing.T, db *sql.DB, userID int64, expectedUsername string) {
-	t.Helper()
+func VerifyUserInDB(tb testing.TB, db *sql.DB, userID int64, expectedUsername string) {
+	tb.Helper()
 
 	var dbUsername string
 	err := db.QueryRow(QuerySelectUserByID, userID).Scan(&dbUsername)
 	if err == sql.ErrNoRows {
-		t.Errorf("user with ID %d was not found in database", userID)
+		tb.Errorf("user with ID %d was not found in database", userID)
 		return
 	}
 	if err != nil {
-		t.Fatalf("failed to query user: %v", err)
+		tb.Fatalf("failed to query user: %v", err)
 	}
 
 	if dbUsername != expectedUsername {
-		t.Errorf("expected username '%s', got '%s'", expectedUsername, dbUsername)
+		tb.Errorf("expected username '%s', got '%s'", expectedUsername, dbUsername)
 	}
 }
 
 // AssertCreateAccountResponse validates a create account response wrapper
-func AssertCreateAccountResponse(t *testing.T, resp *accounts.PostAccountsCreated) {
-	t.Helper()
+func AssertCreateAccountResponse(tb testing.TB, resp *accounts.PostAccountsCreated) {
+	tb.Helper()
 
 	if resp == nil {
-		t.Fatal("create account response should not be nil")
+		tb.Fatal("create account response should not be nil")
 	}
 
 	if resp.Payload == nil {
-		t.Fatal("create account response payload should not be nil")
+		tb.Fatal("create account response payload should not be nil")
 	}
 
-	AssertCreateAccountPayload(t, resp.Payload.Message, resp.Payload.AccountID, resp.Payload.CardNumber)
+	AssertCreateAccountPayload(tb, resp.Payload.Message, resp.Payload.AccountID, resp.Payload.CardNumber)
 }
 
 // AssertCreateAccountPayload validates a create account response payload
-func AssertCreateAccountPayload(t *testing.T, message string, accountID int64, cardNumber string) {
-	t.Helper()
+func AssertCreateAccountPayload(tb testing.TB, message string, accountID int64, cardNumber string) {
+	tb.Helper()
 
 	if message == "" {
-		t.Error("message should not be empty")
+		tb.Error("message should not be empty")
 	}
 
 	if accountID <= 0 {
-		t.Errorf("accountID should be positive, got %d", accountID)
+		tb.Errorf("accountID should be positive, got %d", accountID)
 	}
 
 	if cardNumber == "" {
-		t.Error("cardNumber should not be empty")
+		tb.Error("cardNumber should not be empty")
 	}
 }
 
 // VerifyAccountInDBWithMoney checks that the account exists in the database with correct data using Money type
-func VerifyAccountInDBWithMoney(t *testing.T, db *sql.DB, accountID int64, expectedUserID int64, expectedType string, expectedBalance Money, expectedStatus string) {
-	t.Helper()
+func VerifyAccountInDBWithMoney(tb testing.TB, db *sql.DB, accountID int64, expectedUserID int64, expectedType string, expectedBalance Money, expectedStatus string) {
+	tb.Helper()
 
 	var userID int64
 	var accountType string
@@ -289,62 +512,41 @@ func VerifyAccountInDBWithMoney(t *testing.T, db *sql.DB, accountID int64, expec
 
 	err := db.QueryRow(QuerySelectAccountByID, accountID).Scan(&userID, &accountType, &balanceValue, &status)
 	if err == sql.ErrNoRows {
-		t.Errorf("account with ID %d was not found in database", accountID)
+		tb.Errorf("account with ID %d was not found in database", accountID)
 		return
 	}
 	if err != nil {
-		t.Fatalf("failed to query account: %v", err)
+		tb.Fatalf("failed to query account: %v", err)
 	}
 
 	// Convert balance to int64 (cents)
-	var balanceCents int64
-	switch v := balanceValue.(type) {
-	case int64:
-		balanceCents = v
-	case int32:
-		balanceCents = int64(v)
-	case int:
-		balanceCents = int64(v)
-	case []uint8:
-		// PostgreSQL returns BIGINT as []uint8 (string) in some cases
-		var i int64
-		if _, err := fmt.Sscanf(string(v), "%d", &i); err != nil {
-			t.Fatalf("failed to parse balance value %v as int64: %v", string(v), err)
-		}
-		balanceCents = i
-	case string:
-		// PostgreSQL may return BIGINT as string
-		var i int64
-		if _, err := fmt.Sscanf(v, "%d", &i); err != nil {
-			t.Fatalf("failed to parse balance value %v as int64: %v", v, err)
-		}
-		balanceCents = i
-	default:
-		t.Fatalf("unexpected balance type %T: %v", balanceValue, balanceValue)
+	balanceCents, err := convertInterfaceToInt64(balanceValue)
+	if err != nil {
+		tb.Fatalf("failed to convert balance value: %v", err)
 	}
 
 	if userID != expectedUserID {
-		t.Errorf("expected userID %d, got %d", expectedUserID, userID)
+		tb.Errorf("expected userID %d, got %d", expectedUserID, userID)
 	}
 
 	if accountType != expectedType {
-		t.Errorf("expected accountType '%s', got '%s'", expectedType, accountType)
+		tb.Errorf("expected accountType '%s', got '%s'", expectedType, accountType)
 	}
 
 	// Convert DB int64 (cents) to Money and compare precisely (no tolerance needed)
 	actualBalance := Money(balanceCents)
 	if actualBalance != expectedBalance {
-		t.Errorf("expected balance %s (%d cents), got %s (%d cents)", expectedBalance, int64(expectedBalance), actualBalance, int64(actualBalance))
+		tb.Errorf("expected balance %s (%d cents), got %s (%d cents)", expectedBalance, int64(expectedBalance), actualBalance, int64(actualBalance))
 	}
 
 	if status != expectedStatus {
-		t.Errorf("expected status '%s', got '%s'", expectedStatus, status)
+		tb.Errorf("expected status '%s', got '%s'", expectedStatus, status)
 	}
 }
 
 // VerifyCardInDB checks that the card exists in the database with correct data
-func VerifyCardInDB(t *testing.T, db *sql.DB, cardID int64, expectedAccountID int64, expectedCardNumber string, expectedStatus string) {
-	t.Helper()
+func VerifyCardInDB(tb testing.TB, db *sql.DB, cardID int64, expectedAccountID int64, expectedCardNumber string, expectedStatus string) {
+	tb.Helper()
 
 	var accountID int64
 	var cardNumber string
@@ -352,41 +554,64 @@ func VerifyCardInDB(t *testing.T, db *sql.DB, cardID int64, expectedAccountID in
 
 	err := db.QueryRow(QuerySelectCardByID, cardID).Scan(&accountID, &cardNumber, &status)
 	if err == sql.ErrNoRows {
-		t.Errorf("card with ID %d was not found in database", cardID)
+		tb.Errorf("card with ID %d was not found in database", cardID)
 		return
 	}
 	if err != nil {
-		t.Fatalf("failed to query card: %v", err)
+		tb.Fatalf("failed to query card: %v", err)
 	}
 
 	if accountID != expectedAccountID {
-		t.Errorf("expected accountID %d, got %d", expectedAccountID, accountID)
+		tb.Errorf("expected accountID %d, got %d", expectedAccountID, accountID)
 	}
 
 	if cardNumber != expectedCardNumber {
-		t.Errorf("expected cardNumber '%s', got '%s'", expectedCardNumber, cardNumber)
+		tb.Errorf("expected cardNumber '%s', got '%s'", expectedCardNumber, cardNumber)
 	}
 
 	if status != expectedStatus {
-		t.Errorf("expected status '%s', got '%s'", expectedStatus, status)
+		tb.Errorf("expected status '%s', got '%s'", expectedStatus, status)
+	}
+}
+
+// VerifyUserCreation verifies that exactly one user was added to the database
+func VerifyUserCreation(tb testing.TB, initial, final map[string]int) {
+	tb.Helper()
+
+	initialUsers := initial["users"]
+	finalUsers := final["users"]
+	if finalUsers != initialUsers+1 {
+		tb.Errorf("expected users count to increase by 1 (from %d to %d), but got %d",
+			initialUsers, initialUsers+1, finalUsers)
+	}
+
+	// Verify other tables were not modified
+	otherTables := []string{"accounts", "cards", "transactions"}
+	for _, table := range otherTables {
+		initialCount := initial[table]
+		finalCount := final[table]
+		if initialCount != finalCount {
+			tb.Errorf("table %s: record count changed from %d to %d (create user should not modify %s)",
+				table, initialCount, finalCount, table)
+		}
 	}
 }
 
 // VerifyAccountCreation verifies that exactly one account and one card were added to the database
-func VerifyAccountCreation(t *testing.T, initial, final map[string]int) {
-	t.Helper()
+func VerifyAccountCreation(tb testing.TB, initial, final map[string]int) {
+	tb.Helper()
 
 	initialAccounts := initial["accounts"]
 	finalAccounts := final["accounts"]
 	if finalAccounts != initialAccounts+1 {
-		t.Errorf("expected accounts count to increase by 1 (from %d to %d), but got %d",
+		tb.Errorf("expected accounts count to increase by 1 (from %d to %d), but got %d",
 			initialAccounts, initialAccounts+1, finalAccounts)
 	}
 
 	initialCards := initial["cards"]
 	finalCards := final["cards"]
 	if finalCards != initialCards+1 {
-		t.Errorf("expected cards count to increase by 1 (from %d to %d), but got %d",
+		tb.Errorf("expected cards count to increase by 1 (from %d to %d), but got %d",
 			initialCards, initialCards+1, finalCards)
 	}
 
@@ -396,57 +621,57 @@ func VerifyAccountCreation(t *testing.T, initial, final map[string]int) {
 		initialCount := initial[table]
 		finalCount := final[table]
 		if initialCount != finalCount {
-			t.Errorf("table %s: record count changed from %d to %d (create account should not modify %s)",
+			tb.Errorf("table %s: record count changed from %d to %d (create account should not modify %s)",
 				table, initialCount, finalCount, table)
 		}
 	}
 }
 
 // AssertGetAccountByIDResponse validates a get account by ID response wrapper
-func AssertGetAccountByIDResponse(t *testing.T, resp *accounts.GetAccountsAccountIDOK) {
-	t.Helper()
+func AssertGetAccountByIDResponse(tb testing.TB, resp *accounts.GetAccountsAccountIDOK) {
+	tb.Helper()
 
 	if resp == nil {
-		t.Fatal("get account by ID response should not be nil")
+		tb.Fatal("get account by ID response should not be nil")
 	}
 
 	if resp.Payload == nil {
-		t.Fatal("get account by ID response payload should not be nil")
+		tb.Fatal("get account by ID response payload should not be nil")
 	}
 
-	AssertGetAccountByIDPayload(t, resp.Payload)
+	AssertGetAccountByIDPayload(tb, resp.Payload)
 }
 
 // AssertGetAccountByIDPayload validates a get account by ID response payload
-func AssertGetAccountByIDPayload(t *testing.T, account *models.MainAccountWithCards) {
-	t.Helper()
+func AssertGetAccountByIDPayload(tb testing.TB, account *models.MainAccountWithCards) {
+	tb.Helper()
 
 	if account == nil {
-		t.Error("account should not be nil")
+		tb.Error("account should not be nil")
 		return
 	}
 
 	if account.AccountID <= 0 {
-		t.Errorf("accountID should be positive, got %d", account.AccountID)
+		tb.Errorf("accountID should be positive, got %d", account.AccountID)
 	}
 
 	if account.UserID <= 0 {
-		t.Errorf("userID should be positive, got %d", account.UserID)
+		tb.Errorf("userID should be positive, got %d", account.UserID)
 	}
 
 	if account.AccountType != "debit" && account.AccountType != "investment" {
-		t.Errorf("accountType should be 'debit' or 'investment', got '%s'", account.AccountType)
+		tb.Errorf("accountType should be 'debit' or 'investment', got '%s'", account.AccountType)
 	}
 
 	if account.Status != "active" && account.Status != "blocked" {
-		t.Errorf("status should be 'active' or 'blocked', got '%s'", account.Status)
+		tb.Errorf("status should be 'active' or 'blocked', got '%s'", account.Status)
 	}
 
 	// Validate balance is a valid decimal string
 	if account.Balance != "" {
 		_, err := ParseMoneyFromString(account.Balance)
 		if err != nil {
-			t.Errorf("balance should be a valid decimal string, got '%s': %v", account.Balance, err)
+			tb.Errorf("balance should be a valid decimal string, got '%s': %v", account.Balance, err)
 		}
 	}
 
@@ -454,85 +679,85 @@ func AssertGetAccountByIDPayload(t *testing.T, account *models.MainAccountWithCa
 	if account.Cards != nil {
 		for i, card := range account.Cards {
 			if card == nil {
-				t.Errorf("card at index %d should not be nil", i)
+				tb.Errorf("card at index %d should not be nil", i)
 				continue
 			}
 			if card.CardID <= 0 {
-				t.Errorf("card at index %d: cardID should be positive, got %d", i, card.CardID)
+				tb.Errorf("card at index %d: cardID should be positive, got %d", i, card.CardID)
 			}
 			if card.CardNumber == "" {
-				t.Errorf("card at index %d: cardNumber should not be empty", i)
+				tb.Errorf("card at index %d: cardNumber should not be empty", i)
 			}
 		}
 	}
 }
 
 // VerifyAccountWithCardsInDB checks that the account exists in the database with expected number of cards
-func VerifyAccountWithCardsInDB(t *testing.T, db *sql.DB, accountID int64, expectedCardsCount int) {
-	t.Helper()
+func VerifyAccountWithCardsInDB(tb testing.TB, db *sql.DB, accountID int64, expectedCardsCount int) {
+	tb.Helper()
 
 	var count int
 	err := db.QueryRow(QueryCountCardsByAccount, accountID).Scan(&count)
 	if err != nil {
-		t.Fatalf("failed to count cards for account %d: %v", accountID, err)
+		tb.Fatalf("failed to count cards for account %d: %v", accountID, err)
 	}
 
 	if count != expectedCardsCount {
-		t.Errorf("expected %d cards for account %d, got %d", expectedCardsCount, accountID, count)
+		tb.Errorf("expected %d cards for account %d, got %d", expectedCardsCount, accountID, count)
 	}
 }
 
 // AssertGetAccountByCardNumberResponse validates a get account by card number response wrapper
-func AssertGetAccountByCardNumberResponse(t *testing.T, resp *accounts.GetAccountsCardCardNumberOK) {
-	t.Helper()
+func AssertGetAccountByCardNumberResponse(tb testing.TB, resp *accounts.GetAccountsCardCardNumberOK) {
+	tb.Helper()
 
 	if resp == nil {
-		t.Fatal("get account by card number response should not be nil")
+		tb.Fatal("get account by card number response should not be nil")
 	}
 
 	if resp.Payload == nil {
-		t.Fatal("get account by card number response payload should not be nil")
+		tb.Fatal("get account by card number response payload should not be nil")
 	}
 
 	// Same validation as AssertGetAccountByIDPayload
-	AssertGetAccountByIDPayload(t, resp.Payload)
+	AssertGetAccountByIDPayload(tb, resp.Payload)
 }
 
 // AssertTransferResponse validates a transfer response wrapper
-func AssertTransferResponse(t *testing.T, resp *transactions.PostTransactionsTransferOK) {
-	t.Helper()
+func AssertTransferResponse(tb testing.TB, resp *transactions.PostTransactionsTransferOK) {
+	tb.Helper()
 
 	if resp == nil {
-		t.Fatal("transfer response should not be nil")
+		tb.Fatal("transfer response should not be nil")
 	}
 
 	if resp.Payload == nil {
-		t.Fatal("transfer response payload should not be nil")
+		tb.Fatal("transfer response payload should not be nil")
 	}
 
-	AssertTransferPayload(t, resp.Payload)
+	AssertTransferPayload(tb, resp.Payload)
 }
 
 // AssertTransferPayload validates a transfer response payload
-func AssertTransferPayload(t *testing.T, response map[string]string) {
-	t.Helper()
+func AssertTransferPayload(tb testing.TB, response map[string]string) {
+	tb.Helper()
 
 	if response == nil {
-		t.Error("transfer response payload should not be nil")
+		tb.Error("transfer response payload should not be nil")
 		return
 	}
 
 	// Check for common response fields
 	if message, ok := response["message"]; ok {
 		if message == "" {
-			t.Error("message should not be empty")
+			tb.Error("message should not be empty")
 		}
 	}
 }
 
 // VerifyTransferInDBWithMoney checks that the transaction exists in the database with correct data using Money type
-func VerifyTransferInDBWithMoney(t *testing.T, db *sql.DB, sourceAccountID int64, destAccountID int64, amount Money) {
-	t.Helper()
+func VerifyTransferInDBWithMoney(tb testing.TB, db *sql.DB, sourceAccountID int64, destAccountID int64, amount Money) {
+	tb.Helper()
 
 	var transactionID int64
 	var srcAccountID int64
@@ -545,160 +770,118 @@ func VerifyTransferInDBWithMoney(t *testing.T, db *sql.DB, sourceAccountID int64
 	err := db.QueryRow(QuerySelectTransaction, sourceAccountID, destAccountID, amountCents).Scan(
 		&transactionID, &srcAccountID, &dstAccountID, &transAmountValue, &status)
 	if err == sql.ErrNoRows {
-		t.Errorf("transaction from account %d to account %d with amount %s (%d cents) was not found in database",
+		tb.Errorf("transaction from account %d to account %d with amount %s (%d cents) was not found in database",
 			sourceAccountID, destAccountID, amount, amountCents)
 		return
 	}
 	if err != nil {
-		t.Fatalf("failed to query transaction: %v", err)
+		tb.Fatalf("failed to query transaction: %v", err)
 	}
 
 	// Convert amount to int64 (cents)
-	var transAmountCents int64
-	switch v := transAmountValue.(type) {
-	case int64:
-		transAmountCents = v
-	case int32:
-		transAmountCents = int64(v)
-	case int:
-		transAmountCents = int64(v)
-	case []uint8:
-		// PostgreSQL returns BIGINT as []uint8 (string) in some cases
-		var i int64
-		if _, err := fmt.Sscanf(string(v), "%d", &i); err != nil {
-			t.Fatalf("failed to parse transaction amount value %v as int64: %v", string(v), err)
-		}
-		transAmountCents = i
-	case string:
-		// PostgreSQL may return BIGINT as string
-		var i int64
-		if _, err := fmt.Sscanf(v, "%d", &i); err != nil {
-			t.Fatalf("failed to parse transaction amount value %v as int64: %v", v, err)
-		}
-		transAmountCents = i
-	default:
-		t.Fatalf("unexpected transaction amount type %T: %v", transAmountValue, transAmountValue)
+	transAmountCents, err := convertInterfaceToInt64(transAmountValue)
+	if err != nil {
+		tb.Fatalf("failed to convert transaction amount value: %v", err)
 	}
 
 	if srcAccountID != sourceAccountID {
-		t.Errorf("expected source_account_id %d, got %d", sourceAccountID, srcAccountID)
+		tb.Errorf("expected source_account_id %d, got %d", sourceAccountID, srcAccountID)
 	}
 
 	if dstAccountID != destAccountID {
-		t.Errorf("expected destination_account_id %d, got %d", destAccountID, dstAccountID)
+		tb.Errorf("expected destination_account_id %d, got %d", destAccountID, dstAccountID)
 	}
 
 	// Convert DB int64 (cents) to Money and compare precisely (exact match)
 	actualAmount := Money(transAmountCents)
 	if actualAmount != amount {
-		t.Errorf("expected amount %s (%d cents), got %s (%d cents)", amount, int64(amount), actualAmount, int64(actualAmount))
+		tb.Errorf("expected amount %s (%d cents), got %s (%d cents)", amount, int64(amount), actualAmount, int64(actualAmount))
 	}
 
 	if status != "completed" {
-		t.Errorf("expected status 'completed', got '%s'", status)
+		tb.Errorf("expected status 'completed', got '%s'", status)
 	}
 }
 
 // VerifyAccountBalanceWithMoney checks that the account has the expected balance using Money type
-func VerifyAccountBalanceWithMoney(t *testing.T, db *sql.DB, accountID int64, expectedBalance Money) {
-	t.Helper()
+func VerifyAccountBalanceWithMoney(tb testing.TB, db *sql.DB, accountID int64, expectedBalance Money) {
+	tb.Helper()
 
 	// PostgreSQL may return BIGINT as string, so we scan into interface{} and parse
 	var balanceValue interface{}
 	err := db.QueryRow(QuerySelectAccountBalance, accountID).Scan(&balanceValue)
 	if err == sql.ErrNoRows {
-		t.Errorf("account with ID %d was not found in database", accountID)
+		tb.Errorf("account with ID %d was not found in database", accountID)
 		return
 	}
 	if err != nil {
-		t.Fatalf("failed to query account balance: %v", err)
+		tb.Fatalf("failed to query account balance: %v", err)
 	}
 
 	// Convert to int64 (cents)
-	var balanceCents int64
-	switch v := balanceValue.(type) {
-	case int64:
-		balanceCents = v
-	case int32:
-		balanceCents = int64(v)
-	case int:
-		balanceCents = int64(v)
-	case []uint8:
-		// PostgreSQL returns BIGINT as []uint8 (string) in some cases
-		var i int64
-		if _, err := fmt.Sscanf(string(v), "%d", &i); err != nil {
-			t.Fatalf("failed to parse balance value %v as int64: %v", string(v), err)
-		}
-		balanceCents = i
-	case string:
-		// PostgreSQL may return BIGINT as string
-		var i int64
-		if _, err := fmt.Sscanf(v, "%d", &i); err != nil {
-			t.Fatalf("failed to parse balance value %v as int64: %v", v, err)
-		}
-		balanceCents = i
-	default:
-		t.Fatalf("unexpected balance type %T: %v", balanceValue, balanceValue)
+	balanceCents, err := convertInterfaceToInt64(balanceValue)
+	if err != nil {
+		tb.Fatalf("failed to convert balance value: %v", err)
 	}
 
 	// Convert DB int64 (cents) to Money and compare precisely (exact match)
 	actualBalance := Money(balanceCents)
 	if actualBalance != expectedBalance {
-		t.Errorf("expected balance %s (%d cents) for account %d, got %s (%d cents)", expectedBalance, int64(expectedBalance), accountID, actualBalance, int64(actualBalance))
+		tb.Errorf("expected balance %s (%d cents) for account %d, got %s (%d cents)", expectedBalance, int64(expectedBalance), accountID, actualBalance, int64(actualBalance))
 	}
 }
 
 // VerifyNoNegativeBalances checks that no account has a negative balance (banking invariant)
-func VerifyNoNegativeBalances(t *testing.T, db *sql.DB) {
-	t.Helper()
+func VerifyNoNegativeBalances(tb testing.TB, db *sql.DB) {
+	tb.Helper()
 
 	var count int
 	err := db.QueryRow(QuerySelectNegativeBalances).Scan(&count)
 	if err != nil {
-		t.Fatalf("failed to check for negative balances: %v", err)
+		tb.Fatalf("failed to check for negative balances: %v", err)
 	}
 
 	if count > 0 {
-		t.Errorf("found %d accounts with negative balance (banking invariant violation)", count)
+		tb.Errorf("found %d accounts with negative balance (banking invariant violation)", count)
 	}
 }
 
 // VerifyBalanceConsistencyWithMoney checks that the total balance is consistent using Money type
-func VerifyBalanceConsistencyWithMoney(t *testing.T, db *sql.DB, initialTotalBalance, finalTotalBalance Money) {
-	t.Helper()
+func VerifyBalanceConsistencyWithMoney(tb testing.TB, db *sql.DB, initialTotalBalance, finalTotalBalance Money) {
+	tb.Helper()
 
 	if initialTotalBalance != finalTotalBalance {
-		t.Errorf("total balance changed from %s (%d cents) to %s (%d cents) (should be consistent for transfers)",
+		tb.Errorf("total balance changed from %s (%d cents) to %s (%d cents) (should be consistent for transfers)",
 			initialTotalBalance, int64(initialTotalBalance), finalTotalBalance, int64(finalTotalBalance))
 	}
 }
 
 // GetAccountBalanceMoney retrieves the current balance of an account as Money type
-// This is a convenience wrapper around GetAccountBalanceMoneySafe that uses t.Fatalf on error
+// This is a convenience wrapper around GetAccountBalanceMoneySafe that uses tb.Fatalf on error
 // For use in regular tests (not property-based tests)
-func GetAccountBalanceMoney(t *testing.T, db *sql.DB, accountID int64) Money {
-	t.Helper()
+func GetAccountBalanceMoney(tb testing.TB, db *sql.DB, accountID int64) Money {
+	tb.Helper()
 	money, err := GetAccountBalanceMoneySafe(db, accountID)
 	if err != nil {
-		t.Fatalf("failed to get account balance: %v", err)
+		tb.Fatalf("failed to get account balance: %v", err)
 	}
 	return money
 }
 
 // GetTotalBalanceMoney retrieves the sum of all account balances as Money type
-// This is a convenience wrapper around GetTotalBalanceMoneySafe that uses t.Fatalf on error
+// This is a convenience wrapper around GetTotalBalanceMoneySafe that uses tb.Fatalf on error
 // For use in regular tests (not property-based tests)
-func GetTotalBalanceMoney(t *testing.T, db *sql.DB) Money {
-	t.Helper()
+func GetTotalBalanceMoney(tb testing.TB, db *sql.DB) Money {
+	tb.Helper()
 	money, err := GetTotalBalanceMoneySafe(db)
 	if err != nil {
-		t.Fatalf("failed to get total balance: %v", err)
+		tb.Fatalf("failed to get total balance: %v", err)
 	}
 	return money
 }
 
 // GetAccountBalanceMoneySafe retrieves the current balance of an account as Money type (safe for use in property tests)
-// Returns error instead of using t.Fatalf, so it can be used inside prop.ForAll
+// Returns error instead of using tb.Fatalf, so it can be used inside prop.ForAll
 func GetAccountBalanceMoneySafe(db *sql.DB, accountID int64) (Money, error) {
 	var balanceValue interface{}
 	err := db.QueryRow(QuerySelectAccountBalance, accountID).Scan(&balanceValue)
@@ -710,28 +893,9 @@ func GetAccountBalanceMoneySafe(db *sql.DB, accountID int64) (Money, error) {
 	}
 
 	// Convert to int64 (cents)
-	var balanceCents int64
-	switch v := balanceValue.(type) {
-	case int64:
-		balanceCents = v
-	case int32:
-		balanceCents = int64(v)
-	case int:
-		balanceCents = int64(v)
-	case []uint8:
-		var i int64
-		if _, err := fmt.Sscanf(string(v), "%d", &i); err != nil {
-			return Money(0), fmt.Errorf("failed to parse balance value %v as int64: %w", string(v), err)
-		}
-		balanceCents = i
-	case string:
-		var i int64
-		if _, err := fmt.Sscanf(v, "%d", &i); err != nil {
-			return Money(0), fmt.Errorf("failed to parse balance value %v as int64: %w", v, err)
-		}
-		balanceCents = i
-	default:
-		return Money(0), fmt.Errorf("unexpected balance type %T: %v", balanceValue, balanceValue)
+	balanceCents, err := convertInterfaceToInt64(balanceValue)
+	if err != nil {
+		return Money(0), fmt.Errorf("failed to convert balance value: %w", err)
 	}
 
 	return Money(balanceCents), nil
@@ -751,28 +915,9 @@ func GetTotalBalanceMoneySafe(db *sql.DB) (Money, error) {
 	}
 
 	// Convert to int64 (cents)
-	var totalBalanceCents int64
-	switch v := totalBalanceValue.(type) {
-	case int64:
-		totalBalanceCents = v
-	case int32:
-		totalBalanceCents = int64(v)
-	case int:
-		totalBalanceCents = int64(v)
-	case []uint8:
-		var i int64
-		if _, err := fmt.Sscanf(string(v), "%d", &i); err != nil {
-			return Money(0), fmt.Errorf("failed to parse total balance value %v as int64: %w", string(v), err)
-		}
-		totalBalanceCents = i
-	case string:
-		var i int64
-		if _, err := fmt.Sscanf(v, "%d", &i); err != nil {
-			return Money(0), fmt.Errorf("failed to parse total balance value %v as int64: %w", v, err)
-		}
-		totalBalanceCents = i
-	default:
-		return Money(0), fmt.Errorf("unexpected total balance type %T: %v", totalBalanceValue, totalBalanceValue)
+	totalBalanceCents, err := convertInterfaceToInt64(totalBalanceValue)
+	if err != nil {
+		return Money(0), fmt.Errorf("failed to convert total balance value: %w", err)
 	}
 
 	return Money(totalBalanceCents), nil

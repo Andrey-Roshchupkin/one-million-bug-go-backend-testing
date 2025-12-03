@@ -4,7 +4,6 @@ import (
 	"testing"
 
 	"github.com/dailymotion/allure-go"
-	"github.com/onsi/gomega"
 
 	"bank-bug-server-tests/client/apiclient/health"
 	"tests/testtools"
@@ -22,7 +21,7 @@ func TestHealth_HappyPath(t *testing.T) {
 			resp, err := setup.Client.Health.GetHealth(params)
 
 			// Assertions
-			setup.G.Expect(err).To(gomega.BeNil(), "health endpoint should not return error")
+			testtools.ExpectNil(t, err, "health endpoint should not return error")
 
 			// Validate response structure
 			testtools.AssertHealthResponse(t, resp)
@@ -44,7 +43,7 @@ func TestHealth_Idempotency(t *testing.T) {
 			params := health.NewGetHealthParams()
 			for i := 0; i < 5; i++ {
 				resp, err := setup.Client.Health.GetHealth(params)
-				setup.G.Expect(err).To(gomega.BeNil(), "health endpoint should not return error on call %d", i+1)
+				testtools.ExpectNil(t, err, "health endpoint should not return error on call %d", i+1)
 				testtools.AssertHealthResponse(t, resp)
 			}
 

@@ -16,16 +16,23 @@ type Environment struct {
 
 // NewEnvironment creates a complete test environment
 // Always uses testcontainers for database isolation and starts server automatically
-func NewEnvironment(t *testing.T) *Environment {
-	t.Helper()
+func NewEnvironment(tb testing.TB) *Environment {
+	tb.Helper()
 
-	cfg := LoadTestConfig(t)
+	// Initialize structured logging for this test
+	logger := InitTestLogger(tb)
+	logger.Info().Msg("Initializing test environment")
+
+	cfg := LoadTestConfig(tb)
 
 	// Create database connection (always uses testcontainers)
-	db, err := NewDatabase(t, cfg)
+	logger.Debug().Msg("Creating database connection")
+	db, err := NewDatabase(tb, cfg)
 	if err != nil {
-		t.Fatalf("failed to create database: %v", err)
+		logger.Error().Err(err).Msg("Failed to create database")
+		tb.Fatalf("failed to create database: %v", err)
 	}
+	logger.Info().Msg("Database connection established")
 
 	// Get database configuration for server
 	dbHost, dbPort, dbUser, dbPassword, dbName, dbSSLMode := db.DBConfig()
@@ -34,7 +41,7 @@ func NewEnvironment(t *testing.T) *Environment {
 	serverPort, err := findFreePort()
 	if err != nil {
 		db.Close()
-		t.Fatalf("failed to find free port: %v", err)
+		tb.Fatalf("failed to find free port: %v", err)
 	}
 	baseURL := fmt.Sprintf("http://localhost:%d", serverPort)
 
@@ -52,11 +59,14 @@ func NewEnvironment(t *testing.T) *Environment {
 	}
 
 	// Start server with testcontainers database
-	server, err := NewServer(t, serverCfg)
+	logger.Debug().Str("base_url", baseURL).Msg("Starting server")
+	server, err := NewServer(tb, serverCfg)
 	if err != nil {
+		logger.Error().Err(err).Msg("Failed to start server")
 		db.Close()
-		t.Fatalf("failed to start server: %v", err)
+		tb.Fatalf("failed to start server: %v", err)
 	}
+	logger.Info().Str("base_url", baseURL).Msg("Server started successfully")
 
 	env := &Environment{
 		Config:   cfg,
@@ -65,29 +75,42 @@ func NewEnvironment(t *testing.T) *Environment {
 		BaseURL:  serverCfg.BaseURL,
 	}
 
-	// Register cleanup
-	t.Cleanup(func() {
-		env.Cleanup(t)
-	})
+	// Register cleanup (only works with *testing.T, not *testing.B)
+	if t, ok := tb.(interface{ Cleanup(func()) }); ok {
+		t.Cleanup(func() {
+			env.Cleanup(tb)
+		})
+	}
 
 	return env
 }
 
 // Cleanup cleans up all resources
-func (e *Environment) Cleanup(t *testing.T) {
-	t.Helper()
+func (e *Environment) Cleanup(tb testing.TB) {
+	tb.Helper()
+
+	logger := GetTestLogger(tb)
+	logger.Debug().Msg("Cleaning up test environment")
 
 	if e.Server != nil {
 		if err := e.Server.Stop(); err != nil {
-			t.Logf("failed to stop server: %v", err)
+			logger.Warn().Err(err).Msg("Failed to stop server")
+			tb.Logf("failed to stop server: %v", err)
+		} else {
+			logger.Debug().Msg("Server stopped")
 		}
 	}
 
 	if e.Database != nil {
 		if err := e.Database.Close(); err != nil {
-			t.Logf("failed to close database: %v", err)
+			logger.Warn().Err(err).Msg("Failed to close database")
+			tb.Logf("failed to close database: %v", err)
+		} else {
+			logger.Debug().Msg("Database connection closed")
 		}
 	}
+
+	logger.Info().Msg("Test environment cleanup completed")
 }
 
 // findFreePort finds a free TCP port for the server

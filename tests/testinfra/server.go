@@ -21,8 +21,8 @@ type Server struct {
 }
 
 // NewServer starts a new server instance for testing
-func NewServer(t *testing.T, cfg Config) (*Server, error) {
-	t.Helper()
+func NewServer(tb testing.TB, cfg Config) (*Server, error) {
+	tb.Helper()
 
 	ctx, cancel := context.WithCancel(context.Background())
 
@@ -86,7 +86,7 @@ func NewServer(t *testing.T, cfg Config) (*Server, error) {
 	}
 
 	// Wait for server to be ready
-	if err := server.waitForReady(t); err != nil {
+	if err := server.waitForReady(tb); err != nil {
 		server.Stop()
 		return nil, fmt.Errorf("server failed to become ready: %w", err)
 	}
@@ -95,8 +95,11 @@ func NewServer(t *testing.T, cfg Config) (*Server, error) {
 }
 
 // waitForReady waits for the server to respond to health checks
-func (s *Server) waitForReady(t *testing.T) error {
-	t.Helper()
+func (s *Server) waitForReady(tb testing.TB) error {
+	tb.Helper()
+
+	logger := GetTestLogger(tb)
+	logger.Debug().Str("health_url", fmt.Sprintf("%s/api/health", s.baseURL)).Msg("Waiting for server to be ready")
 
 	client := &http.Client{
 		Timeout: 1 * time.Second,
@@ -109,14 +112,19 @@ func (s *Server) waitForReady(t *testing.T) error {
 		resp, err := client.Get(healthURL)
 		if err == nil && resp.StatusCode == http.StatusOK {
 			resp.Body.Close()
+			logger.Info().Int("attempt", i+1).Msg("Server is ready")
 			return nil
 		}
 		if resp != nil {
 			resp.Body.Close()
 		}
+		if i%5 == 0 && i > 0 {
+			logger.Debug().Int("attempt", i+1).Int("max_attempts", maxAttempts).Msg("Still waiting for server")
+		}
 		time.Sleep(100 * time.Millisecond)
 	}
 
+	logger.Error().Int("attempts", maxAttempts).Msg("Server did not become ready")
 	return fmt.Errorf("server did not become ready after %d attempts", maxAttempts)
 }
 

@@ -22,8 +22,8 @@ type PostgreSQLContainer struct {
 }
 
 // StartPostgreSQLContainer starts a PostgreSQL container using testcontainers
-func StartPostgreSQLContainer(ctx context.Context, t *testing.T) (*PostgreSQLContainer, error) {
-	t.Helper()
+func StartPostgreSQLContainer(ctx context.Context, tb testing.TB) (*PostgreSQLContainer, error) {
+	tb.Helper()
 
 	pgContainer, err := postgres.RunContainer(ctx,
 		testcontainers.WithImage("postgres:15-alpine"),

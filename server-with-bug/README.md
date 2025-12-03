@@ -1,60 +1,42 @@
-# Bank Bug Server (With Vulnerability)
+# Bank Bug Server (With Bug)
 
-This is the version of the server that contains a deliberate security vulnerability for educational purposes.
+Version with intentional vulnerability for educational testing.
 
-## The Vulnerability
+## Structure
 
-The transfer endpoint (`POST /api/transactions/transfer`) contains a bug where:
-
-1. When transferring to a blocked account, the system correctly returns funds to the source account
-2. **However**, it still credits the blocked destination account (creating money out of thin air)
-
-This vulnerability can be exploited by transferring funds to a blocked account, which will result in the destination account receiving funds while the source account gets refunded.
-
-## Installation
-
-```bash
-go mod download
+```
+cmd/server/        # Main entry point
+internal/
+  ├── handler/     # HTTP handlers
+  ├── service/     # Business logic (contains the bug)
+  ├── repository/  # Data access
+  └── model/       # Domain models
+docs/              # Swagger documentation
 ```
 
-## Docker Deployment
+## Quick Start
 
-### Build Docker Image
+### Docker (Recommended)
+
+The Docker image includes PostgreSQL and automatically sets up the database:
 
 ```bash
-docker build -f Dockerfile.full -t bank-bug-server-with-bug .
+docker build -f Dockerfile.full -t bank-bug-server-full .
+docker run --rm -p 3000:3000 bank-bug-server-full
 ```
 
-### Run Docker Container
+Server runs on `http://localhost:3000`
+
+### Local Development
+
+Requires PostgreSQL running locally:
 
 ```bash
-docker run --rm --name bank-bug-server -p 3000:3000 bank-bug-server-with-bug
-```
+# Start PostgreSQL (if not running)
+# macOS: brew services start postgresql
+# Linux: sudo systemctl start postgresql
 
-Контейнер автоматически запустит PostgreSQL и сервер внутри себя.
-
-### Stop Docker Container
-
-```bash
-docker stop bank-bug-server
-```
-
-## Usage
-
-### Starting the Server
-
-```bash
-# Start the server normally
-go run ./cmd/server/main.go
-
-# Build and run
-go build -o server ./cmd/server/main.go
-./server
-```
-
-### Environment Variables
-
-```bash
+# Set environment variables
 export DB_HOST=localhost
 export DB_PORT=5432
 export DB_USER=postgres
@@ -62,60 +44,54 @@ export DB_PASSWORD=postgres
 export DB_NAME=bank_bug
 export DB_SSLMODE=disable
 export PORT=:3000
+
+# Run server
+go mod download
 go run ./cmd/server/main.go
 ```
 
-### Testing Routes with curl
+### Generate Swagger Docs
 
 ```bash
-# Health check
-curl http://localhost:3000/api/health
-
-# Generate test data
-curl -X POST http://localhost:3000/api/generate-test-data \
-  -H "Content-Type: application/json" \
-  -d '{
-    "number_of_users": 5,
-    "accounts_per_user": 2,
-    "balance_min": 1000.0,
-    "balance_max": 10000.0
-  }'
-
-# Get all users
-curl http://localhost:3000/api/users
-
-# Create user
-curl -X POST http://localhost:3000/api/users \
-  -H "Content-Type: application/json" \
-  -d '{"username": "test_user"}'
-
-# Get user by ID
-curl http://localhost:3000/api/users/1
+swag init --generalInfo ./cmd/server/main.go --output ./docs --parseDependency --parseInternal
 ```
+
+Docs available at `http://localhost:3000/swagger/index.html`
+
+## The Bug
+
+Located in `internal/service/transaction_service.go`:
+- When transferring to a blocked account, funds are returned to source
+- **BUG**: Funds are also incorrectly credited to the blocked destination account
 
 ## API Endpoints
 
 - `GET /api/health` - Health check
-- `POST /api/users` - Create a new user
-- `GET /api/users` - Get all users
-- `GET /api/users/:userId` - Get user by ID with accounts and cards
-- `POST /api/accounts` - Create account and card
-- `GET /api/accounts/:accountId` - Get account by ID
-- `GET /api/accounts/card/:cardNumber` - Get account by card number
-- `POST /api/transactions/transfer` - Transfer funds (contains vulnerability)
+- `POST /api/users` - Create user
+- `GET /api/users` - List users
+- `GET /api/users/:userId` - Get user with accounts
+- `POST /api/accounts` - Create account
+- `GET /api/accounts/:accountId` - Get account
+- `GET /api/accounts/card/:cardNumber` - Get account by card
+- `POST /api/transactions/transfer` - Transfer funds (buggy)
 - `POST /api/generate-test-data` - Generate test data
 
-## Test Data Structure
+## Environment Variables
 
-The generated test data includes:
-- **Users**: Random usernames
-- **Accounts**: Mix of debit and investment accounts
-- **Cards**: Card numbers for each account
-- **Special Case**: The first user's second account is intentionally blocked to demonstrate the vulnerability
+For local development (when PostgreSQL is running separately):
 
-## Security Vulnerability Location
+```bash
+DB_HOST=localhost
+DB_PORT=5432
+DB_USER=postgres
+DB_PASSWORD=postgres
+DB_NAME=bank_bug
+DB_SSLMODE=disable
+PORT=:3000
+```
 
-The bug is located in `handlers/transactions.go` in the `Transfer` function. Look for the comment `// --- THE VULNERABILITY IS HERE ---`.
+Note: Docker image sets these automatically.
 
-_**Disclaimer:** This is a simplified model for educational purposes only. Do not use this code in a production environment._
+---
 
+_This is a simplified model for educational purposes only._

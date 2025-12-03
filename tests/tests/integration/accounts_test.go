@@ -6,8 +6,6 @@ import (
 	"testing"
 
 	"github.com/dailymotion/allure-go"
-	"github.com/go-openapi/runtime"
-	"github.com/onsi/gomega"
 
 	"bank-bug-server-tests/client/apiclient/accounts"
 	"bank-bug-server-tests/client/models"
@@ -34,20 +32,13 @@ func TestCreateAccount_HappyPath(t *testing.T) {
 			cardNumber := testtools.GenerateUniqueCardNumber()
 			initialBalanceMoney := testtools.NewMoney(1000, 0)
 			initialBalanceStr := initialBalanceMoney.ToDecimalString(2)
-			params := accounts.NewPostAccountsParams()
-			params.Account = &models.MainCreateAccountRequest{
-				UserID:         &userID,
-				AccountType:    &accountType,
-				CardNumber:     &cardNumber,
-				InitialBalance: initialBalanceStr,
-				Status:         "active",
-			}
+			params := testtools.NewCreateAccountParams(userID, accountType, cardNumber, initialBalanceStr, "active")
 
 			// Call create account endpoint
 			resp, err := setup.Client.Accounts.PostAccounts(params)
 
 			// Assertions
-			setup.G.Expect(err).To(gomega.BeNil(), "create account endpoint should not return error")
+			testtools.ExpectNil(t, err, "create account endpoint should not return error")
 
 			// Validate response structure
 			testtools.AssertCreateAccountResponse(t, resp)
@@ -148,14 +139,11 @@ func TestCreateAccount_ValidationErrors(t *testing.T) {
 					resp, err := setup.Client.Accounts.PostAccounts(params)
 
 					// Assertions - should return error
-					setup.G.Expect(err).ToNot(gomega.BeNil(), "should return error for %s", tc.name)
-					setup.G.Expect(resp).To(gomega.BeNil(), "response should be nil on error")
+					testtools.ExpectError(t, err, "should return error for %s", tc.name)
+					testtools.ExpectNil(t, resp, "response should be nil on error")
 
 					// Verify error is expected status code
-					apiErr, ok := err.(*runtime.APIError)
-					if ok {
-						setup.G.Expect(apiErr.Code).To(gomega.Equal(tc.expectedErr), "should return %d for %s", tc.expectedErr, tc.name)
-					}
+					testtools.ExpectAPIError(t, err, tc.expectedErr, "should return %d for %s", tc.expectedErr, tc.name)
 				})
 			}
 
@@ -180,26 +168,17 @@ func TestCreateAccount_UserNotFound(t *testing.T) {
 			accountType := "debit"
 			cardNumber := "1234567890123456"
 			initialBalanceStr := testtools.NewMoney(1000, 0).ToDecimalString(2)
-			params := accounts.NewPostAccountsParams()
-			params.Account = &models.MainCreateAccountRequest{
-				UserID:         &nonExistentUserID,
-				AccountType:    &accountType,
-				CardNumber:     &cardNumber,
-				InitialBalance: initialBalanceStr,
-			}
+			params := testtools.NewCreateAccountParams(nonExistentUserID, accountType, cardNumber, initialBalanceStr, "active")
 
 			// Call create account endpoint
 			resp, err := setup.Client.Accounts.PostAccounts(params)
 
 			// Assertions - should return error (404 Not Found)
-			setup.G.Expect(err).ToNot(gomega.BeNil(), "create account endpoint should return error for non-existent user")
-			setup.G.Expect(resp).To(gomega.BeNil(), "response should be nil on error")
+			testtools.ExpectError(t, err, "create account endpoint should return error for non-existent user")
+			testtools.ExpectNil(t, resp, "response should be nil on error")
 
 			// Verify error is 404 Not Found
-			apiErr, ok := err.(*runtime.APIError)
-			if ok {
-				setup.G.Expect(apiErr.Code).To(gomega.Equal(404), "should return 404 Not Found")
-			}
+			testtools.ExpectAPIError(t, err, 404, "should return 404 Not Found")
 
 			// Verify database was not modified
 			setup.VerifyNoDBChanges(t)
@@ -221,15 +200,9 @@ func TestCreateAccount_DuplicateCardNumber(t *testing.T) {
 			cardNumber := testtools.GenerateUniqueCardNumber()
 			accountType := "debit"
 			initialBalance1Str := testtools.NewMoney(1000, 0).ToDecimalString(2)
-			params1 := accounts.NewPostAccountsParams()
-			params1.Account = &models.MainCreateAccountRequest{
-				UserID:         &userID,
-				AccountType:    &accountType,
-				CardNumber:     &cardNumber,
-				InitialBalance: initialBalance1Str,
-			}
+			params1 := testtools.NewCreateAccountParams(userID, accountType, cardNumber, initialBalance1Str, "active")
 			resp1, err1 := setup.Client.Accounts.PostAccounts(params1)
-			setup.G.Expect(err1).To(gomega.BeNil(), "first account creation should succeed")
+			testtools.ExpectNil(t, err1, "first account creation should succeed")
 			testtools.AssertCreateAccountResponse(t, resp1)
 
 			// Get snapshot after first creation
@@ -237,24 +210,15 @@ func TestCreateAccount_DuplicateCardNumber(t *testing.T) {
 
 			// Try to create account with same card number (should fail)
 			initialBalance2Str := testtools.NewMoney(2000, 0).ToDecimalString(2)
-			params2 := accounts.NewPostAccountsParams()
-			params2.Account = &models.MainCreateAccountRequest{
-				UserID:         &userID,
-				AccountType:    &accountType,
-				CardNumber:     &cardNumber,
-				InitialBalance: initialBalance2Str,
-			}
+			params2 := testtools.NewCreateAccountParams(userID, accountType, cardNumber, initialBalance2Str, "active")
 			resp2, err2 := setup.Client.Accounts.PostAccounts(params2)
 
 			// Assertions - should return error (409 Conflict)
-			setup.G.Expect(err2).ToNot(gomega.BeNil(), "create account endpoint should return error for duplicate card number")
-			setup.G.Expect(resp2).To(gomega.BeNil(), "response should be nil on error")
+			testtools.ExpectError(t, err2, "create account endpoint should return error for duplicate card number")
+			testtools.ExpectNil(t, resp2, "response should be nil on error")
 
 			// Verify error is 409 Conflict
-			apiErr, ok := err2.(*runtime.APIError)
-			if ok {
-				setup.G.Expect(apiErr.Code).To(gomega.Equal(409), "should return 409 Conflict")
-			}
+			testtools.ExpectAPIError(t, err2, 409, "should return 409 Conflict")
 
 			// Verify database was not modified by second call (idempotency check)
 			finalSnapshot := testtools.GetDBSnapshot(t, setup.Env.Database.DB())
@@ -280,13 +244,7 @@ func TestCreateAccount_LongCardNumber(t *testing.T) {
 			longCardNumber := strings.Repeat("1", 255)
 			accountType := "debit"
 			initialBalanceStr := testtools.NewMoney(1000, 0).ToDecimalString(2)
-			params := accounts.NewPostAccountsParams()
-			params.Account = &models.MainCreateAccountRequest{
-				UserID:         &userID,
-				AccountType:    &accountType,
-				CardNumber:     &longCardNumber,
-				InitialBalance: initialBalanceStr,
-			}
+			params := testtools.NewCreateAccountParams(userID, accountType, longCardNumber, initialBalanceStr, "active")
 
 			// Call create account endpoint
 			resp, err := setup.Client.Accounts.PostAccounts(params)
@@ -294,11 +252,7 @@ func TestCreateAccount_LongCardNumber(t *testing.T) {
 			// Assertions - should succeed or fail gracefully
 			if err != nil {
 				// If it fails, it should be a validation error (400)
-				apiErr, ok := err.(*runtime.APIError)
-				if ok {
-					setup.G.Expect(apiErr.Code).To(gomega.BeNumerically(">=", 400),
-						"should return 400+ error if validation fails")
-				}
+				testtools.ExpectAPIErrorRange(t, err, 400, 0, "should return 400+ error if validation fails")
 				// Verify database was not modified
 				finalSnapshot := testtools.GetDBSnapshot(t, setup.Env.Database.DB())
 				testtools.VerifyNoDBChanges(t, afterUserSnapshot, finalSnapshot)
@@ -346,13 +300,7 @@ func TestCreateAccount_NegativeInitialBalance(t *testing.T) {
 			accountType := "debit"
 			cardNumber := testtools.GenerateUniqueCardNumber()
 			negativeBalanceStr := "-100.00"
-			params := accounts.NewPostAccountsParams()
-			params.Account = &models.MainCreateAccountRequest{
-				UserID:         &userID,
-				AccountType:    &accountType,
-				CardNumber:     &cardNumber,
-				InitialBalance: negativeBalanceStr,
-			}
+			params := testtools.NewCreateAccountParams(userID, accountType, cardNumber, negativeBalanceStr, "active")
 
 			// Call create account endpoint
 			resp, err := setup.Client.Accounts.PostAccounts(params)
@@ -361,10 +309,7 @@ func TestCreateAccount_NegativeInitialBalance(t *testing.T) {
 			// Currently, the server accepts negative balance (this is a bug), so we document it
 			if err != nil {
 				// If it fails, it should be a validation error (400)
-				apiErr, ok := err.(*runtime.APIError)
-				if ok {
-					setup.G.Expect(apiErr.Code).To(gomega.Equal(400), "should return 400 Bad Request for negative balance")
-				}
+				testtools.ExpectAPIError(t, err, 400, "should return 400 Bad Request for negative balance")
 				// Verify database was not modified
 				setup.VerifyNoDBChanges(t)
 			} else {
@@ -401,19 +346,13 @@ func TestCreateAccount_ZeroInitialBalance(t *testing.T) {
 			accountType := "debit"
 			cardNumber := testtools.GenerateUniqueCardNumber()
 			zeroBalanceStr := testtools.NewMoney(0, 0).ToDecimalString(2)
-			params := accounts.NewPostAccountsParams()
-			params.Account = &models.MainCreateAccountRequest{
-				UserID:         &userID,
-				AccountType:    &accountType,
-				CardNumber:     &cardNumber,
-				InitialBalance: zeroBalanceStr,
-			}
+			params := testtools.NewCreateAccountParams(userID, accountType, cardNumber, zeroBalanceStr, "active")
 
 			// Call create account endpoint
 			resp, err := setup.Client.Accounts.PostAccounts(params)
 
 			// Assertions - should succeed
-			setup.G.Expect(err).To(gomega.BeNil(), "create account endpoint should not return error for zero balance")
+			testtools.ExpectNil(t, err, "create account endpoint should not return error for zero balance")
 
 			// Validate response structure
 			testtools.AssertCreateAccountResponse(t, resp)
@@ -447,13 +386,7 @@ func TestCreateAccount_LargeInitialBalance(t *testing.T) {
 			cardNumber := testtools.GenerateUniqueCardNumber()
 			largeBalanceMoney := testtools.NewMoney(99999999, 99) // 99999999.99
 			largeBalanceStr := largeBalanceMoney.ToDecimalString(2)
-			params := accounts.NewPostAccountsParams()
-			params.Account = &models.MainCreateAccountRequest{
-				UserID:         &userID,
-				AccountType:    &accountType,
-				CardNumber:     &cardNumber,
-				InitialBalance: largeBalanceStr,
-			}
+			params := testtools.NewCreateAccountParams(userID, accountType, cardNumber, largeBalanceStr, "active")
 
 			// Call create account endpoint
 			resp, err := setup.Client.Accounts.PostAccounts(params)
@@ -461,11 +394,7 @@ func TestCreateAccount_LargeInitialBalance(t *testing.T) {
 			// Assertions - should succeed or fail gracefully
 			if err != nil {
 				// If it fails, it should be a validation error (400)
-				apiErr, ok := err.(*runtime.APIError)
-				if ok {
-					setup.G.Expect(apiErr.Code).To(gomega.BeNumerically(">=", 400),
-						"should return 400+ error if validation fails")
-				}
+				testtools.ExpectAPIErrorRange(t, err, 400, 0, "should return 400+ error if validation fails")
 				// Verify database was not modified
 				finalSnapshot := testtools.GetDBSnapshot(t, setup.Env.Database.DB())
 				testtools.VerifyNoDBChanges(t, afterUserSnapshot, finalSnapshot)
@@ -495,15 +424,9 @@ func TestCreateAccount_Idempotency(t *testing.T) {
 			cardNumber := testtools.GenerateUniqueCardNumber()
 			accountType := "debit"
 			initialBalanceStr := testtools.NewMoney(1000, 0).ToDecimalString(2)
-			params1 := accounts.NewPostAccountsParams()
-			params1.Account = &models.MainCreateAccountRequest{
-				UserID:         &userID,
-				AccountType:    &accountType,
-				CardNumber:     &cardNumber,
-				InitialBalance: initialBalanceStr,
-			}
+			params1 := testtools.NewCreateAccountParams(userID, accountType, cardNumber, initialBalanceStr, "active")
 			resp1, err1 := setup.Client.Accounts.PostAccounts(params1)
-			setup.G.Expect(err1).To(gomega.BeNil(), "first account creation should succeed")
+			testtools.ExpectNil(t, err1, "first account creation should succeed")
 			testtools.AssertCreateAccountResponse(t, resp1)
 			// Verify first account was actually created
 			expectedBalance := testtools.NewMoney(1000, 0) // 1000.0 dollars = 1000 dollars * 100 cents
@@ -513,34 +436,23 @@ func TestCreateAccount_Idempotency(t *testing.T) {
 			afterFirstSnapshot := testtools.GetDBSnapshot(t, setup.Env.Database.DB())
 
 			// Try to create account with same card number again (should fail with 409)
-			params2 := accounts.NewPostAccountsParams()
-			params2.Account = &models.MainCreateAccountRequest{
-				UserID:         &userID,
-				AccountType:    &accountType,
-				CardNumber:     &cardNumber,
-				InitialBalance: initialBalanceStr,
-			}
+			params2 := testtools.NewCreateAccountParams(userID, accountType, cardNumber, initialBalanceStr, "active")
 			resp2, err2 := setup.Client.Accounts.PostAccounts(params2)
 
 			// Assertions - should return error (409 Conflict)
-			setup.G.Expect(err2).ToNot(gomega.BeNil(), "create account endpoint should return error for duplicate card number")
-			setup.G.Expect(resp2).To(gomega.BeNil(), "response should be nil on error")
+			testtools.ExpectError(t, err2, "create account endpoint should return error for duplicate card number")
+			testtools.ExpectNil(t, resp2, "response should be nil on error")
 
 			// Verify error is 409 Conflict
-			apiErr, ok := err2.(*runtime.APIError)
-			if ok {
-				setup.G.Expect(apiErr.Code).To(gomega.Equal(409), "should return 409 Conflict")
-			}
+			testtools.ExpectAPIError(t, err2, 409, "should return 409 Conflict")
 
 			// Verify database was not modified by second call (idempotency check)
 			finalSnapshot := testtools.GetDBSnapshot(t, setup.Env.Database.DB())
 			testtools.VerifyNoDBChanges(t, afterFirstSnapshot, finalSnapshot)
 
 			// Verify only one account and one card were created total
-			setup.G.Expect(finalSnapshot["accounts"]).To(gomega.Equal(setup.InitialSnapshot["accounts"]+1),
-				"only one account should be created despite duplicate attempt")
-			setup.G.Expect(finalSnapshot["cards"]).To(gomega.Equal(setup.InitialSnapshot["cards"]+1),
-				"only one card should be created despite duplicate attempt")
+			testtools.ExpectEqual(t, finalSnapshot["accounts"], setup.InitialSnapshot["accounts"]+1, "only one account should be created despite duplicate attempt")
+			testtools.ExpectEqual(t, finalSnapshot["cards"], setup.InitialSnapshot["cards"]+1, "only one card should be created despite duplicate attempt")
 		}),
 	)
 }
@@ -566,15 +478,15 @@ func TestGetAccountByID_HappyPath(t *testing.T) {
 			resp, err := setup.Client.Accounts.GetAccountsAccountID(params)
 
 			// Assertions
-			setup.G.Expect(err).To(gomega.BeNil(), "get account by ID endpoint should not return error")
+			testtools.ExpectNil(t, err, "get account by ID endpoint should not return error")
 
 			// Validate response structure
 			testtools.AssertGetAccountByIDResponse(t, resp)
 
 			// Verify account data
-			setup.G.Expect(resp.Payload.AccountID).To(gomega.Equal(accountID), "accountID should match")
-			setup.G.Expect(resp.Payload.UserID).To(gomega.Equal(userID), "userID should match")
-			setup.G.Expect(resp.Payload.AccountType).To(gomega.Equal("debit"), "accountType should match")
+			testtools.ExpectEqual(t, resp.Payload.AccountID, accountID, "accountID should match")
+			testtools.ExpectEqual(t, resp.Payload.UserID, userID, "userID should match")
+			testtools.ExpectEqual(t, resp.Payload.AccountType, "debit", "accountType should match")
 
 			// Debug: log what server returns
 			t.Logf("Server returned balance string: %q", resp.Payload.Balance)
@@ -585,14 +497,14 @@ func TestGetAccountByID_HappyPath(t *testing.T) {
 			t.Logf("Parsed balance from API: %s (%d cents), expected: %s (%d cents)",
 				balanceFromAPI.String(), int64(balanceFromAPI), expectedBalance.String(), int64(expectedBalance))
 
-			setup.G.Expect(balanceFromAPI).To(gomega.Equal(expectedBalance), "balance should match")
-			setup.G.Expect(resp.Payload.Status).To(gomega.Equal("active"), "status should match")
+			testtools.ExpectEqual(t, balanceFromAPI, expectedBalance, "balance should match")
+			testtools.ExpectEqual(t, resp.Payload.Status, "active", "status should match")
 
 			// Verify cards are present
-			setup.G.Expect(resp.Payload.Cards).ToNot(gomega.BeNil(), "cards should not be nil")
-			setup.G.Expect(len(resp.Payload.Cards)).To(gomega.Equal(1), "should have one card")
+			testtools.ExpectNotNil(t, resp.Payload.Cards, "cards should not be nil")
+			testtools.ExpectEqual(t, len(resp.Payload.Cards), 1, "should have one card")
 			if len(resp.Payload.Cards) > 0 {
-				setup.G.Expect(resp.Payload.Cards[0].CardNumber).To(gomega.Equal(cardNumber), "cardNumber should match")
+				testtools.ExpectEqual(t, resp.Payload.Cards[0].CardNumber, cardNumber, "cardNumber should match")
 			}
 
 			// Verify database was not modified (read-only operation)
@@ -620,14 +532,11 @@ func TestGetAccountByID_NotFound(t *testing.T) {
 			resp, err := setup.Client.Accounts.GetAccountsAccountID(params)
 
 			// Assertions - should return error (404 Not Found)
-			setup.G.Expect(err).ToNot(gomega.BeNil(), "get account by ID endpoint should return error for non-existent account")
-			setup.G.Expect(resp).To(gomega.BeNil(), "response should be nil on error")
+			testtools.ExpectError(t, err, "get account by ID endpoint should return error for non-existent account")
+			testtools.ExpectNil(t, resp, "response should be nil on error")
 
 			// Verify error is 404 Not Found
-			apiErr, ok := err.(*runtime.APIError)
-			if ok {
-				setup.G.Expect(apiErr.Code).To(gomega.Equal(404), "should return 404 Not Found")
-			}
+			testtools.ExpectAPIError(t, err, 404, "should return 404 Not Found")
 
 			// Verify database was not modified
 			setup.VerifyNoDBChanges(t)
@@ -648,8 +557,8 @@ func TestGetAccountByID_InvalidID(t *testing.T) {
 			resp1, err1 := setup.Client.Accounts.GetAccountsAccountID(params1)
 
 			// Should return error (400 or 404)
-			setup.G.Expect(err1).ToNot(gomega.BeNil(), "get account by ID should return error for zero ID")
-			setup.G.Expect(resp1).To(gomega.BeNil(), "response should be nil on error")
+			testtools.ExpectError(t, err1, "get account by ID should return error for zero ID")
+			testtools.ExpectNil(t, resp1, "response should be nil on error")
 
 			// Test with negative ID
 			params2 := accounts.NewGetAccountsAccountIDParams()
@@ -657,8 +566,8 @@ func TestGetAccountByID_InvalidID(t *testing.T) {
 			resp2, err2 := setup.Client.Accounts.GetAccountsAccountID(params2)
 
 			// Should return error (400 or 404)
-			setup.G.Expect(err2).ToNot(gomega.BeNil(), "get account by ID should return error for negative ID")
-			setup.G.Expect(resp2).To(gomega.BeNil(), "response should be nil on error")
+			testtools.ExpectError(t, err2, "get account by ID should return error for negative ID")
+			testtools.ExpectNil(t, resp2, "response should be nil on error")
 
 			// Verify database was not modified
 			setup.VerifyNoDBChanges(t)
@@ -686,9 +595,9 @@ func TestGetAccountByID_Idempotency(t *testing.T) {
 			params.AccountID = accountID
 			for i := 0; i < 5; i++ {
 				resp, err := setup.Client.Accounts.GetAccountsAccountID(params)
-				setup.G.Expect(err).To(gomega.BeNil(), "get account by ID endpoint should not return error on call %d", i+1)
+				testtools.ExpectNil(t, err, "get account by ID endpoint should not return error on call %d", i+1)
 				testtools.AssertGetAccountByIDResponse(t, resp)
-				setup.G.Expect(resp.Payload.AccountID).To(gomega.Equal(accountID), "accountID should match on call %d", i+1)
+				testtools.ExpectEqual(t, resp.Payload.AccountID, accountID, "accountID should match on call %d", i+1)
 			}
 
 			// Verify database was not modified after multiple calls
@@ -719,14 +628,14 @@ func TestGetAccountByCardNumber_HappyPath(t *testing.T) {
 			resp, err := setup.Client.Accounts.GetAccountsCardCardNumber(params)
 
 			// Assertions
-			setup.G.Expect(err).To(gomega.BeNil(), "get account by card number endpoint should not return error")
+			testtools.ExpectNil(t, err, "get account by card number endpoint should not return error")
 
 			// Validate response structure
 			testtools.AssertGetAccountByCardNumberResponse(t, resp)
 
 			// Verify account data
-			setup.G.Expect(resp.Payload.AccountID).To(gomega.Equal(accountID), "accountID should match")
-			setup.G.Expect(resp.Payload.UserID).To(gomega.Equal(userID), "userID should match")
+			testtools.ExpectEqual(t, resp.Payload.AccountID, accountID, "accountID should match")
+			testtools.ExpectEqual(t, resp.Payload.UserID, userID, "userID should match")
 
 			// Verify database was not modified (read-only operation)
 			finalSnapshot := testtools.GetDBSnapshot(t, setup.Env.Database.DB())
@@ -753,14 +662,11 @@ func TestGetAccountByCardNumber_NotFound(t *testing.T) {
 			resp, err := setup.Client.Accounts.GetAccountsCardCardNumber(params)
 
 			// Assertions - should return error (404 Not Found)
-			setup.G.Expect(err).ToNot(gomega.BeNil(), "get account by card number endpoint should return error for non-existent card")
-			setup.G.Expect(resp).To(gomega.BeNil(), "response should be nil on error")
+			testtools.ExpectError(t, err, "get account by card number endpoint should return error for non-existent card")
+			testtools.ExpectNil(t, resp, "response should be nil on error")
 
 			// Verify error is 404 Not Found
-			apiErr, ok := err.(*runtime.APIError)
-			if ok {
-				setup.G.Expect(apiErr.Code).To(gomega.Equal(404), "should return 404 Not Found")
-			}
+			testtools.ExpectAPIError(t, err, 404, "should return 404 Not Found")
 
 			// Verify database was not modified
 			setup.VerifyNoDBChanges(t)
@@ -786,14 +692,11 @@ func TestGetAccountByCardNumber_EmptyCardNumber(t *testing.T) {
 			resp, err := setup.Client.Accounts.GetAccountsCardCardNumber(params)
 
 			// Assertions - should return error (400 Bad Request)
-			setup.G.Expect(err).ToNot(gomega.BeNil(), "get account by card number endpoint should return error for empty card number")
-			setup.G.Expect(resp).To(gomega.BeNil(), "response should be nil on error")
+			testtools.ExpectError(t, err, "get account by card number endpoint should return error for empty card number")
+			testtools.ExpectNil(t, resp, "response should be nil on error")
 
 			// Verify error is 400 Bad Request
-			apiErr, ok := err.(*runtime.APIError)
-			if ok {
-				setup.G.Expect(apiErr.Code).To(gomega.Equal(400), "should return 400 Bad Request")
-			}
+			testtools.ExpectAPIError(t, err, 400, "should return 400 Bad Request")
 
 			// Verify database was not modified
 			setup.VerifyNoDBChanges(t)
@@ -821,11 +724,7 @@ func TestGetAccountByCardNumber_InvalidFormat(t *testing.T) {
 			// Assertions - should return error (404 Not Found, as card doesn't exist)
 			// The server may accept the format but return 404 if not found
 			if err != nil {
-				apiErr, ok := err.(*runtime.APIError)
-				if ok {
-					setup.G.Expect(apiErr.Code).To(gomega.BeNumerically(">=", 400),
-						"should return 400+ error")
-				}
+				testtools.ExpectAPIErrorRange(t, err, 400, 0, "should return 400+ error")
 			}
 
 			// Verify database was not modified
@@ -854,9 +753,9 @@ func TestGetAccountByCardNumber_Idempotency(t *testing.T) {
 			params.CardNumber = cardNumber
 			for i := 0; i < 5; i++ {
 				resp, err := setup.Client.Accounts.GetAccountsCardCardNumber(params)
-				setup.G.Expect(err).To(gomega.BeNil(), "get account by card number endpoint should not return error on call %d", i+1)
+				testtools.ExpectNil(t, err, "get account by card number endpoint should not return error on call %d", i+1)
 				testtools.AssertGetAccountByCardNumberResponse(t, resp)
-				setup.G.Expect(resp.Payload.AccountID).To(gomega.Equal(accountID), "accountID should match on call %d", i+1)
+				testtools.ExpectEqual(t, resp.Payload.AccountID, accountID, "accountID should match on call %d", i+1)
 			}
 
 			// Verify database was not modified after multiple calls
@@ -900,14 +799,7 @@ func TestCreateAccount_ConcurrentAccounts(t *testing.T) {
 				go func(index int) {
 					defer wg.Done()
 					cardNumber := testtools.GenerateUniqueCardNumber()
-					params := accounts.NewPostAccountsParams()
-					params.Account = &models.MainCreateAccountRequest{
-						UserID:         &userID,
-						AccountType:    &accountType,
-						CardNumber:     &cardNumber,
-						InitialBalance: "1000.00",
-						Status:         "active",
-					}
+					params := testtools.NewCreateAccountParams(userID, accountType, cardNumber, "1000.00", "active")
 					resp, err := setup.Client.Accounts.PostAccounts(params)
 					results <- accountResult{
 						success: err == nil,
@@ -941,16 +833,13 @@ func TestCreateAccount_ConcurrentAccounts(t *testing.T) {
 
 			// Assertions
 			// 1. All accounts should be created successfully (or at least most of them)
-			setup.G.Expect(successCount).To(gomega.Equal(numAccounts),
-				"all %d accounts should be created successfully, got %d", numAccounts, successCount)
+			testtools.ExpectEqual(t, successCount, numAccounts, "all %d accounts should be created successfully, got %d", numAccounts, successCount)
 
 			// 2. Verify correct number of accounts and cards were created
 			expectedAccounts := afterUserSnapshot["accounts"] + numAccounts
 			expectedCards := afterUserSnapshot["cards"] + numAccounts
-			setup.G.Expect(finalSnapshot["accounts"]).To(gomega.Equal(expectedAccounts),
-				"expected %d accounts, got %d", expectedAccounts, finalSnapshot["accounts"])
-			setup.G.Expect(finalSnapshot["cards"]).To(gomega.Equal(expectedCards),
-				"expected %d cards, got %d", expectedCards, finalSnapshot["cards"])
+			testtools.ExpectEqual(t, finalSnapshot["accounts"], expectedAccounts, "expected %d accounts, got %d", expectedAccounts, finalSnapshot["accounts"])
+			testtools.ExpectEqual(t, finalSnapshot["cards"], expectedCards, "expected %d cards, got %d", expectedCards, finalSnapshot["cards"])
 
 			// 3. Verify no duplicate card numbers in database
 			var cardCount int
@@ -960,15 +849,12 @@ func TestCreateAccount_ConcurrentAccounts(t *testing.T) {
 				if err != nil {
 					t.Fatalf("failed to check card number: %v", err)
 				}
-				setup.G.Expect(cardCount).To(gomega.Equal(1),
-					"card number %s should appear exactly once in database", cardNum)
+				testtools.ExpectEqual(t, cardCount, 1, "card number %s should appear exactly once in database", cardNum)
 			}
 
 			// 4. Verify other tables were not modified
-			setup.G.Expect(finalSnapshot["users"]).To(gomega.Equal(afterUserSnapshot["users"]),
-				"users table should not be modified")
-			setup.G.Expect(finalSnapshot["transactions"]).To(gomega.Equal(afterUserSnapshot["transactions"]),
-				"transactions table should not be modified")
+			testtools.ExpectEqual(t, finalSnapshot["users"], afterUserSnapshot["users"], "users table should not be modified")
+			testtools.ExpectEqual(t, finalSnapshot["transactions"], afterUserSnapshot["transactions"], "transactions table should not be modified")
 		}),
 	)
 }

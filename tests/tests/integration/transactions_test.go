@@ -4,8 +4,6 @@ import (
 	"testing"
 
 	"github.com/dailymotion/allure-go"
-	"github.com/go-openapi/runtime"
-	"github.com/onsi/gomega"
 
 	"bank-bug-server-tests/client/apiclient/transactions"
 	"bank-bug-server-tests/client/models"
@@ -38,18 +36,13 @@ func TestTransfer_HappyPath(t *testing.T) {
 			// Prepare transfer request
 			transferAmountMoney := testtools.NewMoney(200, 0)
 			transferAmountStr := transferAmountMoney.ToDecimalString(2)
-			params := transactions.NewPostTransactionsTransferParams()
-			params.Transfer = &models.MainTransferRequest{
-				SourceCardNumber:      &sourceCardNumber,
-				DestinationCardNumber: &destCardNumber,
-				Amount:                &transferAmountStr,
-			}
+			params := testtools.NewTransferParams(sourceCardNumber, destCardNumber, transferAmountStr)
 
 			// Call transfer endpoint
 			resp, err := setup.Client.Transactions.PostTransactionsTransfer(params)
 
 			// Assertions
-			setup.G.Expect(err).To(gomega.BeNil(), "transfer endpoint should not return error")
+			testtools.ExpectNil(t, err, "transfer endpoint should not return error")
 
 			// Validate response structure
 			testtools.AssertTransferResponse(t, resp)
@@ -72,14 +65,12 @@ func TestTransfer_HappyPath(t *testing.T) {
 
 			// Verify transactions table was updated
 			finalSnapshot := testtools.GetDBSnapshot(t, setup.Env.Database.DB())
-			setup.G.Expect(finalSnapshot["transactions"]).To(gomega.Equal(afterAccountsSnapshot["transactions"]+1),
-				"one transaction should be created")
+			testtools.ExpectEqual(t, finalSnapshot["transactions"], afterAccountsSnapshot["transactions"]+1, "one transaction should be created")
 
 			// Verify other tables were not modified
 			otherTables := []string{"users", "accounts", "cards"}
 			for _, table := range otherTables {
-				setup.G.Expect(finalSnapshot[table]).To(gomega.Equal(afterAccountsSnapshot[table]),
-					"table %s should not be modified", table)
+				testtools.ExpectEqual(t, finalSnapshot[table], afterAccountsSnapshot[table], "table %s should not be modified", table)
 			}
 		}),
 	)
@@ -171,14 +162,11 @@ func TestTransfer_ValidationErrors(t *testing.T) {
 					resp, err := setup.Client.Transactions.PostTransactionsTransfer(params)
 
 					// Assertions - should return error
-					setup.G.Expect(err).ToNot(gomega.BeNil(), "should return error for %s", tc.name)
-					setup.G.Expect(resp).To(gomega.BeNil(), "response should be nil on error")
+					testtools.ExpectError(t, err, "should return error for %s", tc.name)
+					testtools.ExpectNil(t, resp, "response should be nil on error")
 
 					// Verify error is expected status code
-					apiErr, ok := err.(*runtime.APIError)
-					if ok {
-						setup.G.Expect(apiErr.Code).To(gomega.Equal(tc.expectedErr), "should return %d for %s", tc.expectedErr, tc.name)
-					}
+					testtools.ExpectAPIError(t, err, tc.expectedErr, "should return %d for %s", tc.expectedErr, tc.name)
 				})
 			}
 
@@ -208,25 +196,17 @@ func TestTransfer_SourceCardNotFound(t *testing.T) {
 			nonExistentSourceCard := "9999999999999999"
 			amountMoney := testtools.NewMoney(100, 0)
 			amountStr := amountMoney.ToDecimalString(2)
-			params := transactions.NewPostTransactionsTransferParams()
-			params.Transfer = &models.MainTransferRequest{
-				SourceCardNumber:      &nonExistentSourceCard,
-				DestinationCardNumber: &destCardNumber,
-				Amount:                &amountStr,
-			}
+			params := testtools.NewTransferParams(nonExistentSourceCard, destCardNumber, amountStr)
 
 			// Call transfer endpoint
 			resp, err := setup.Client.Transactions.PostTransactionsTransfer(params)
 
 			// Assertions - should return error (404 Not Found)
-			setup.G.Expect(err).ToNot(gomega.BeNil(), "transfer endpoint should return error for non-existent source card")
-			setup.G.Expect(resp).To(gomega.BeNil(), "response should be nil on error")
+			testtools.ExpectError(t, err, "transfer endpoint should return error for non-existent source card")
+			testtools.ExpectNil(t, resp, "response should be nil on error")
 
 			// Verify error is 404 Not Found
-			apiErr, ok := err.(*runtime.APIError)
-			if ok {
-				setup.G.Expect(apiErr.Code).To(gomega.Equal(404), "should return 404 Not Found")
-			}
+			testtools.ExpectAPIError(t, err, 404, "should return 404 Not Found")
 
 			// Verify database was not modified
 			finalSnapshot := testtools.GetDBSnapshot(t, setup.Env.Database.DB())
@@ -254,25 +234,17 @@ func TestTransfer_DestinationCardNotFound(t *testing.T) {
 			nonExistentDestCard := "9999999999999999"
 			amountMoney := testtools.NewMoney(100, 0)
 			amountStr := amountMoney.ToDecimalString(2)
-			params := transactions.NewPostTransactionsTransferParams()
-			params.Transfer = &models.MainTransferRequest{
-				SourceCardNumber:      &sourceCardNumber,
-				DestinationCardNumber: &nonExistentDestCard,
-				Amount:                &amountStr,
-			}
+			params := testtools.NewTransferParams(sourceCardNumber, nonExistentDestCard, amountStr)
 
 			// Call transfer endpoint
 			resp, err := setup.Client.Transactions.PostTransactionsTransfer(params)
 
 			// Assertions - should return error (404 Not Found)
-			setup.G.Expect(err).ToNot(gomega.BeNil(), "transfer endpoint should return error for non-existent destination card")
-			setup.G.Expect(resp).To(gomega.BeNil(), "response should be nil on error")
+			testtools.ExpectError(t, err, "transfer endpoint should return error for non-existent destination card")
+			testtools.ExpectNil(t, resp, "response should be nil on error")
 
 			// Verify error is 404 Not Found
-			apiErr, ok := err.(*runtime.APIError)
-			if ok {
-				setup.G.Expect(apiErr.Code).To(gomega.Equal(404), "should return 404 Not Found")
-			}
+			testtools.ExpectAPIError(t, err, 404, "should return 404 Not Found")
 
 			// Verify database was not modified
 			finalSnapshot := testtools.GetDBSnapshot(t, setup.Env.Database.DB())
@@ -299,25 +271,17 @@ func TestTransfer_SameCard(t *testing.T) {
 			// Prepare transfer request with same card for source and destination
 			amountMoney := testtools.NewMoney(100, 0)
 			amountStr := amountMoney.ToDecimalString(2)
-			params := transactions.NewPostTransactionsTransferParams()
-			params.Transfer = &models.MainTransferRequest{
-				SourceCardNumber:      &cardNumber,
-				DestinationCardNumber: &cardNumber,
-				Amount:                &amountStr,
-			}
+			params := testtools.NewTransferParams(cardNumber, cardNumber, amountStr)
 
 			// Call transfer endpoint
 			resp, err := setup.Client.Transactions.PostTransactionsTransfer(params)
 
 			// Assertions - should return error (400 Bad Request)
-			setup.G.Expect(err).ToNot(gomega.BeNil(), "transfer endpoint should return error for same card")
-			setup.G.Expect(resp).To(gomega.BeNil(), "response should be nil on error")
+			testtools.ExpectError(t, err, "transfer endpoint should return error for same card")
+			testtools.ExpectNil(t, resp, "response should be nil on error")
 
 			// Verify error is 400 Bad Request
-			apiErr, ok := err.(*runtime.APIError)
-			if ok {
-				setup.G.Expect(apiErr.Code).To(gomega.Equal(400), "should return 400 Bad Request")
-			}
+			testtools.ExpectAPIError(t, err, 400, "should return 400 Bad Request")
 
 			// Verify database was not modified
 			finalSnapshot := testtools.GetDBSnapshot(t, setup.Env.Database.DB())
@@ -351,30 +315,21 @@ func TestTransfer_InsufficientFunds(t *testing.T) {
 			// Prepare transfer request with amount greater than source balance
 			transferAmountMoney := testtools.NewMoney(200, 0) // Greater than source balance (100.0)
 			transferAmountStr := transferAmountMoney.ToDecimalString(2)
-			params := transactions.NewPostTransactionsTransferParams()
-			params.Transfer = &models.MainTransferRequest{
-				SourceCardNumber:      &sourceCardNumber,
-				DestinationCardNumber: &destCardNumber,
-				Amount:                &transferAmountStr,
-			}
+			params := testtools.NewTransferParams(sourceCardNumber, destCardNumber, transferAmountStr)
 
 			// Call transfer endpoint
 			resp, err := setup.Client.Transactions.PostTransactionsTransfer(params)
 
 			// Assertions - should return error (400 Bad Request)
-			setup.G.Expect(err).ToNot(gomega.BeNil(), "transfer endpoint should return error for insufficient funds")
-			setup.G.Expect(resp).To(gomega.BeNil(), "response should be nil on error")
+			testtools.ExpectError(t, err, "transfer endpoint should return error for insufficient funds")
+			testtools.ExpectNil(t, resp, "response should be nil on error")
 
 			// Verify error is 400 Bad Request
-			apiErr, ok := err.(*runtime.APIError)
-			if ok {
-				setup.G.Expect(apiErr.Code).To(gomega.Equal(400), "should return 400 Bad Request")
-			}
+			testtools.ExpectAPIError(t, err, 400, "should return 400 Bad Request")
 
 			// Verify balances were not changed
 			finalSourceBalance := testtools.GetAccountBalanceMoney(t, setup.Env.Database.DB(), sourceAccountID)
-			setup.G.Expect(finalSourceBalance).To(gomega.Equal(initialSourceBalance),
-				"source balance should not change")
+			testtools.ExpectEqual(t, finalSourceBalance, initialSourceBalance, "source balance should not change")
 
 			// Verify total balance is consistent
 			finalTotalBalance := testtools.GetTotalBalanceMoney(t, setup.Env.Database.DB())
@@ -408,25 +363,17 @@ func TestTransfer_BlockedSourceAccount(t *testing.T) {
 			// Prepare transfer request
 			amountMoney := testtools.NewMoney(100, 0)
 			amountStr := amountMoney.ToDecimalString(2)
-			params := transactions.NewPostTransactionsTransferParams()
-			params.Transfer = &models.MainTransferRequest{
-				SourceCardNumber:      &sourceCardNumber,
-				DestinationCardNumber: &destCardNumber,
-				Amount:                &amountStr,
-			}
+			params := testtools.NewTransferParams(sourceCardNumber, destCardNumber, amountStr)
 
 			// Call transfer endpoint
 			resp, err := setup.Client.Transactions.PostTransactionsTransfer(params)
 
 			// Assertions - should return error (400 Bad Request)
-			setup.G.Expect(err).ToNot(gomega.BeNil(), "transfer endpoint should return error for blocked source account")
-			setup.G.Expect(resp).To(gomega.BeNil(), "response should be nil on error")
+			testtools.ExpectError(t, err, "transfer endpoint should return error for blocked source account")
+			testtools.ExpectNil(t, resp, "response should be nil on error")
 
 			// Verify error is 400 Bad Request
-			apiErr, ok := err.(*runtime.APIError)
-			if ok {
-				setup.G.Expect(apiErr.Code).To(gomega.Equal(400), "should return 400 Bad Request")
-			}
+			testtools.ExpectAPIError(t, err, 400, "should return 400 Bad Request")
 
 			// Verify database was not modified
 			finalSnapshot := testtools.GetDBSnapshot(t, setup.Env.Database.DB())
@@ -461,12 +408,7 @@ func TestTransfer_BlockedDestinationAccount(t *testing.T) {
 			// Prepare transfer request
 			amountMoney := testtools.NewMoney(100, 0)
 			amountStr := amountMoney.ToDecimalString(2)
-			params := transactions.NewPostTransactionsTransferParams()
-			params.Transfer = &models.MainTransferRequest{
-				SourceCardNumber:      &sourceCardNumber,
-				DestinationCardNumber: &destCardNumber,
-				Amount:                &amountStr,
-			}
+			params := testtools.NewTransferParams(sourceCardNumber, destCardNumber, amountStr)
 
 			// Call transfer endpoint
 			resp, err := setup.Client.Transactions.PostTransactionsTransfer(params)
@@ -478,10 +420,8 @@ func TestTransfer_BlockedDestinationAccount(t *testing.T) {
 				// If it fails, verify balances were not changed
 				finalSourceBalance := testtools.GetAccountBalanceMoney(t, setup.Env.Database.DB(), sourceAccountID)
 				finalDestBalance := testtools.GetAccountBalanceMoney(t, setup.Env.Database.DB(), destAccountID)
-				setup.G.Expect(finalSourceBalance).To(gomega.Equal(initialSourceBalance),
-					"source balance should not change on error")
-				setup.G.Expect(finalDestBalance).To(gomega.Equal(initialDestBalance),
-					"destination balance should not change on error")
+				testtools.ExpectEqual(t, finalSourceBalance, initialSourceBalance, "source balance should not change on error")
+				testtools.ExpectEqual(t, finalDestBalance, initialDestBalance, "destination balance should not change on error")
 
 				// Verify database was not modified
 				finalSnapshot := testtools.GetDBSnapshot(t, setup.Env.Database.DB())
@@ -527,25 +467,17 @@ func TestTransfer_BlockedSourceCard(t *testing.T) {
 			// Prepare transfer request
 			amountMoney := testtools.NewMoney(100, 0)
 			amountStr := amountMoney.ToDecimalString(2)
-			params := transactions.NewPostTransactionsTransferParams()
-			params.Transfer = &models.MainTransferRequest{
-				SourceCardNumber:      &sourceCardNumber,
-				DestinationCardNumber: &destCardNumber,
-				Amount:                &amountStr,
-			}
+			params := testtools.NewTransferParams(sourceCardNumber, destCardNumber, amountStr)
 
 			// Call transfer endpoint
 			resp, err := setup.Client.Transactions.PostTransactionsTransfer(params)
 
 			// Assertions - should return error (400 Bad Request)
-			setup.G.Expect(err).ToNot(gomega.BeNil(), "transfer endpoint should return error for blocked source card")
-			setup.G.Expect(resp).To(gomega.BeNil(), "response should be nil on error")
+			testtools.ExpectError(t, err, "transfer endpoint should return error for blocked source card")
+			testtools.ExpectNil(t, resp, "response should be nil on error")
 
 			// Verify error is 400 Bad Request
-			apiErr, ok := err.(*runtime.APIError)
-			if ok {
-				setup.G.Expect(apiErr.Code).To(gomega.Equal(400), "should return 400 Bad Request")
-			}
+			testtools.ExpectAPIError(t, err, 400, "should return 400 Bad Request")
 
 			// Verify database was not modified
 			finalSnapshot := testtools.GetDBSnapshot(t, setup.Env.Database.DB())
@@ -580,12 +512,7 @@ func TestTransfer_BlockedDestinationCard(t *testing.T) {
 			// Prepare transfer request
 			amountMoney := testtools.NewMoney(100, 0)
 			amountStr := amountMoney.ToDecimalString(2)
-			params := transactions.NewPostTransactionsTransferParams()
-			params.Transfer = &models.MainTransferRequest{
-				SourceCardNumber:      &sourceCardNumber,
-				DestinationCardNumber: &destCardNumber,
-				Amount:                &amountStr,
-			}
+			params := testtools.NewTransferParams(sourceCardNumber, destCardNumber, amountStr)
 
 			// Call transfer endpoint
 			resp, err := setup.Client.Transactions.PostTransactionsTransfer(params)
@@ -597,10 +524,8 @@ func TestTransfer_BlockedDestinationCard(t *testing.T) {
 				// If it fails, verify balances were not changed
 				finalSourceBalance := testtools.GetAccountBalanceMoney(t, setup.Env.Database.DB(), sourceAccountID)
 				finalDestBalance := testtools.GetAccountBalanceMoney(t, setup.Env.Database.DB(), destAccountID)
-				setup.G.Expect(finalSourceBalance).To(gomega.Equal(initialSourceBalance),
-					"source balance should not change on error")
-				setup.G.Expect(finalDestBalance).To(gomega.Equal(initialDestBalance),
-					"destination balance should not change on error")
+				testtools.ExpectEqual(t, finalSourceBalance, initialSourceBalance, "source balance should not change on error")
+				testtools.ExpectEqual(t, finalDestBalance, initialDestBalance, "destination balance should not change on error")
 
 				// Verify database was not modified
 				finalSnapshot := testtools.GetDBSnapshot(t, setup.Env.Database.DB())
@@ -650,18 +575,13 @@ func TestTransfer_MinimumAmount(t *testing.T) {
 			// Prepare transfer request with minimum amount
 			minAmountMoney := testtools.NewMoney(0, 1) // 0.01 dollars = 1 cent
 			minAmountStr := minAmountMoney.ToDecimalString(2)
-			params := transactions.NewPostTransactionsTransferParams()
-			params.Transfer = &models.MainTransferRequest{
-				SourceCardNumber:      &sourceCardNumber,
-				DestinationCardNumber: &destCardNumber,
-				Amount:                &minAmountStr,
-			}
+			params := testtools.NewTransferParams(sourceCardNumber, destCardNumber, minAmountStr)
 
 			// Call transfer endpoint
 			resp, err := setup.Client.Transactions.PostTransactionsTransfer(params)
 
 			// Assertions - should succeed
-			setup.G.Expect(err).To(gomega.BeNil(), "transfer endpoint should not return error for minimum amount")
+			testtools.ExpectNil(t, err, "transfer endpoint should not return error for minimum amount")
 
 			// Validate response structure
 			testtools.AssertTransferResponse(t, resp)
@@ -684,8 +604,7 @@ func TestTransfer_MinimumAmount(t *testing.T) {
 
 			// Verify transactions table was updated
 			finalSnapshot := testtools.GetDBSnapshot(t, setup.Env.Database.DB())
-			setup.G.Expect(finalSnapshot["transactions"]).To(gomega.Equal(afterAccountSnapshot["transactions"]+1),
-				"one transaction should be created")
+			testtools.ExpectEqual(t, finalSnapshot["transactions"], afterAccountSnapshot["transactions"]+1, "one transaction should be created")
 		}),
 	)
 }
@@ -717,18 +636,13 @@ func TestTransfer_MaximumAmount(t *testing.T) {
 			// Prepare transfer request with large amount (almost all balance)
 			transferAmountMoney := largeBalanceMoney.Sub(testtools.NewMoney(0, 1)) // largeBalance - 0.01
 			transferAmountStr := transferAmountMoney.ToDecimalString(2)
-			params := transactions.NewPostTransactionsTransferParams()
-			params.Transfer = &models.MainTransferRequest{
-				SourceCardNumber:      &sourceCardNumber,
-				DestinationCardNumber: &destCardNumber,
-				Amount:                &transferAmountStr,
-			}
+			params := testtools.NewTransferParams(sourceCardNumber, destCardNumber, transferAmountStr)
 
 			// Call transfer endpoint
 			resp, err := setup.Client.Transactions.PostTransactionsTransfer(params)
 
 			// Assertions - should succeed
-			setup.G.Expect(err).To(gomega.BeNil(), "transfer endpoint should not return error for large amount")
+			testtools.ExpectNil(t, err, "transfer endpoint should not return error for large amount")
 
 			// Validate response structure
 			testtools.AssertTransferResponse(t, resp)
@@ -751,8 +665,7 @@ func TestTransfer_MaximumAmount(t *testing.T) {
 
 			// Verify transactions table was updated
 			finalSnapshot := testtools.GetDBSnapshot(t, setup.Env.Database.DB())
-			setup.G.Expect(finalSnapshot["transactions"]).To(gomega.Equal(afterAccountSnapshot["transactions"]+1),
-				"one transaction should be created")
+			testtools.ExpectEqual(t, finalSnapshot["transactions"], afterAccountSnapshot["transactions"]+1, "one transaction should be created")
 		}),
 	)
 }
@@ -784,18 +697,13 @@ func TestTransfer_Precision(t *testing.T) {
 			// 123.456789 will be rounded to 123.46 (2 decimal places)
 			precisionAmountMoney := testtools.NewMoney(123, 46) // 123.46
 			precisionAmountStr := precisionAmountMoney.ToDecimalString(2)
-			params := transactions.NewPostTransactionsTransferParams()
-			params.Transfer = &models.MainTransferRequest{
-				SourceCardNumber:      &sourceCardNumber,
-				DestinationCardNumber: &destCardNumber,
-				Amount:                &precisionAmountStr,
-			}
+			params := testtools.NewTransferParams(sourceCardNumber, destCardNumber, precisionAmountStr)
 
 			// Call transfer endpoint
 			resp, err := setup.Client.Transactions.PostTransactionsTransfer(params)
 
 			// Assertions - should succeed (amount will be rounded to 2 decimal places)
-			setup.G.Expect(err).To(gomega.BeNil(), "transfer endpoint should not return error for precision amount")
+			testtools.ExpectNil(t, err, "transfer endpoint should not return error for precision amount")
 
 			// Validate response structure
 			testtools.AssertTransferResponse(t, resp)
@@ -823,8 +731,7 @@ func TestTransfer_Precision(t *testing.T) {
 
 			// Verify transactions table was updated
 			finalSnapshot := testtools.GetDBSnapshot(t, setup.Env.Database.DB())
-			setup.G.Expect(finalSnapshot["transactions"]).To(gomega.Equal(afterAccountSnapshot["transactions"]+1),
-				"one transaction should be created")
+			testtools.ExpectEqual(t, finalSnapshot["transactions"], afterAccountSnapshot["transactions"]+1, "one transaction should be created")
 		}),
 	)
 }
@@ -850,16 +757,11 @@ func TestTransfer_Idempotency(t *testing.T) {
 			// Prepare transfer request
 			transferAmountMoney := testtools.NewMoney(200, 0)
 			transferAmountStr := transferAmountMoney.ToDecimalString(2)
-			params := transactions.NewPostTransactionsTransferParams()
-			params.Transfer = &models.MainTransferRequest{
-				SourceCardNumber:      &sourceCardNumber,
-				DestinationCardNumber: &destCardNumber,
-				Amount:                &transferAmountStr,
-			}
+			params := testtools.NewTransferParams(sourceCardNumber, destCardNumber, transferAmountStr)
 
 			// Call transfer endpoint first time
 			resp1, err1 := setup.Client.Transactions.PostTransactionsTransfer(params)
-			setup.G.Expect(err1).To(gomega.BeNil(), "first transfer should succeed")
+			testtools.ExpectNil(t, err1, "first transfer should succeed")
 			testtools.AssertTransferResponse(t, resp1)
 
 			// Get balances after first transfer
@@ -876,10 +778,8 @@ func TestTransfer_Idempotency(t *testing.T) {
 				// If it fails, verify balances were not changed by second call
 				finalSourceBalance := testtools.GetAccountBalanceMoney(t, setup.Env.Database.DB(), sourceAccountID)
 				finalDestBalance := testtools.GetAccountBalanceMoney(t, setup.Env.Database.DB(), destAccountID)
-				setup.G.Expect(finalSourceBalance).To(gomega.Equal(afterFirstSourceBalance),
-					"source balance should not change on second call if it fails")
-				setup.G.Expect(finalDestBalance).To(gomega.Equal(afterFirstDestBalance),
-					"destination balance should not change on second call if it fails")
+				testtools.ExpectEqual(t, finalSourceBalance, afterFirstSourceBalance, "source balance should not change on second call if it fails")
+				testtools.ExpectEqual(t, finalDestBalance, afterFirstDestBalance, "destination balance should not change on second call if it fails")
 
 				// Verify database was not modified by second call
 				finalSnapshot := testtools.GetDBSnapshot(t, setup.Env.Database.DB())
@@ -901,8 +801,7 @@ func TestTransfer_Idempotency(t *testing.T) {
 
 				// Verify two transactions were created
 				finalSnapshot := testtools.GetDBSnapshot(t, setup.Env.Database.DB())
-				setup.G.Expect(finalSnapshot["transactions"]).To(gomega.Equal(afterFirstSnapshot["transactions"]+1),
-					"one more transaction should be created")
+				testtools.ExpectEqual(t, finalSnapshot["transactions"], afterFirstSnapshot["transactions"]+1, "one more transaction should be created")
 			}
 		}),
 	)

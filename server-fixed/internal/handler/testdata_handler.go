@@ -5,6 +5,7 @@ import (
 
 	"bank-bug-server-fixed/internal/model"
 	"bank-bug-server-fixed/internal/service"
+
 	"github.com/gin-gonic/gin"
 	"github.com/sirupsen/logrus"
 )
@@ -28,9 +29,9 @@ func NewTestDataHandler(testDataService service.TestDataService, logger *logrus.
 // @Tags test-data
 // @Accept json
 // @Produce json
-// @Param data body main.GenerateTestDataRequest false "Test data parameters"
-// @Success 200 {object} main.GenerateTestDataResponse "Test data generated successfully"
-// @Failure 500 {object} main.ErrorResponse "Failed to generate test data"
+// @Param data body model.GenerateTestDataRequest false "Test data parameters"
+// @Success 200 {object} model.GenerateTestDataResponse "Test data generated successfully"
+// @Failure 500 {object} model.ErrorResponse "Failed to generate test data"
 // @Router /generate-test-data [post]
 func (h *TestDataHandler) GenerateTestData(c *gin.Context) {
 	ctx, cancel := getContextWithTimeout(c)
@@ -63,4 +64,3 @@ func (h *TestDataHandler) GenerateTestData(c *gin.Context) {
 		Message: "Test data generated successfully",
 	})
 }
-

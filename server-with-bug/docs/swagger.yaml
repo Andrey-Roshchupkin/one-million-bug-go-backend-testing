@@ -1,6 +1,6 @@
 basePath: /api
 definitions:
-  main.AccountWithCards:
+  bank-bug-server_internal_model.AccountWithCards:
     properties:
       account_id:
         type: integer
@@ -8,10 +8,12 @@ definitions:
         description: '"debit" or "investment"'
         type: string
       balance:
-        type: number
+        description: stored in cents, serialized as decimal string
+        example: "1000.50"
+        type: string
       cards:
         items:
-          $ref: '#/definitions/main.Card'
+          $ref: '#/definitions/bank-bug-server_internal_model.Card'
         type: array
       status:
         description: '"active" or "blocked"'
@@ -19,7 +21,7 @@ definitions:
       user_id:
         type: integer
     type: object
-  main.Card:
+  bank-bug-server_internal_model.Card:
     properties:
       account_id:
         type: integer
@@ -31,8 +33,7 @@ definitions:
         description: '"active" or "blocked"'
         type: string
     type: object
-  main.CreateAccountRequest:
-    description: Create account request model
+  bank-bug-server_internal_model.CreateAccountRequest:
     properties:
       accountType:
         enum:
@@ -44,8 +45,9 @@ definitions:
         example: "1234567890123456"
         type: string
       initialBalance:
-        example: 1000
-        type: number
+        description: Decimal string, e.g., "1000.00"
+        example: "1000.00"
+        type: string
       status:
         enum:
         - active
@@ -58,10 +60,10 @@ definitions:
     required:
     - accountType
     - cardNumber
+    - initialBalance
     - userId
     type: object
-  main.CreateAccountResponse:
-    description: Create account response model
+  bank-bug-server_internal_model.CreateAccountResponse:
     properties:
       accountId:
         example: 1
@@ -73,8 +75,7 @@ definitions:
         example: Account and card created successfully
         type: string
     type: object
-  main.CreateUserRequest:
-    description: Create user request model
+  bank-bug-server_internal_model.CreateUserRequest:
     properties:
       username:
         example: john_doe
@@ -82,8 +83,7 @@ definitions:
     required:
     - username
     type: object
-  main.CreateUserResponse:
-    description: Create user response model
+  bank-bug-server_internal_model.CreateUserResponse:
     properties:
       message:
         example: User created successfully
@@ -92,8 +92,7 @@ definitions:
         example: 1
         type: integer
     type: object
-  main.ErrorResponse:
-    description: Error response model
+  bank-bug-server_internal_model.ErrorResponse:
     properties:
       details:
         example: Additional error details
@@ -102,8 +101,7 @@ definitions:
         example: Invalid request
         type: string
     type: object
-  main.GenerateTestDataRequest:
-    description: Generate test data request model
+  bank-bug-server_internal_model.GenerateTestDataRequest:
     properties:
       accountsPerUser:
         example: 2
@@ -111,28 +109,26 @@ definitions:
         minimum: 1
         type: integer
       balanceMax:
-        example: 10000
-        minimum: 0
-        type: number
+        description: Decimal string
+        example: "10000.00"
+        type: string
       balanceMin:
-        example: 1000
-        minimum: 0
-        type: number
+        description: Decimal string
+        example: "1000.00"
+        type: string
       numberOfUsers:
         example: 5
         maximum: 100
         minimum: 1
         type: integer
     type: object
-  main.GenerateTestDataResponse:
-    description: Generate test data response model
+  bank-bug-server_internal_model.GenerateTestDataResponse:
     properties:
       message:
         example: 'Test data generated successfully: 5 users with 2 accounts each'
         type: string
     type: object
-  main.HealthResponse:
-    description: Health check response model
+  bank-bug-server_internal_model.HealthResponse:
     properties:
       status:
         example: ok
@@ -144,13 +140,12 @@ definitions:
         example: 3600
         type: integer
     type: object
-  main.TransferRequest:
-    description: Transfer request model
+  bank-bug-server_internal_model.TransferRequest:
     properties:
       amount:
-        example: 100.5
-        minimum: 0.01
-        type: number
+        description: Decimal string, e.g., "100.50"
+        example: "100.50"
+        type: string
       destinationCardNumber:
         example: "9876543210987654"
         type: string
@@ -162,18 +157,18 @@ definitions:
     - destinationCardNumber
     - sourceCardNumber
     type: object
-  main.User:
+  bank-bug-server_internal_model.User:
     properties:
       user_id:
         type: integer
       username:
         type: string
     type: object
-  main.UserWithAccounts:
+  bank-bug-server_internal_model.UserWithAccounts:
     properties:
       accounts:
         items:
-          $ref: '#/definitions/main.AccountWithCards'
+          $ref: '#/definitions/bank-bug-server_internal_model.AccountWithCards'
         type: array
       user_id:
         type: integer
@@ -199,26 +194,30 @@ paths:
         name: account
         required: true
         schema:
-          $ref: '#/definitions/main.CreateAccountRequest'
+          $ref: '#/definitions/bank-bug-server_internal_model.CreateAccountRequest'
       produces:
       - application/json
       responses:
         "201":
           description: Account and card created successfully
           schema:
-            $ref: '#/definitions/main.CreateAccountResponse'
+            $ref: '#/definitions/bank-bug-server_internal_model.CreateAccountResponse'
         "400":
           description: Invalid input
           schema:
-            $ref: '#/definitions/main.ErrorResponse'
+            $ref: '#/definitions/bank-bug-server_internal_model.ErrorResponse'
         "404":
           description: User not found
           schema:
-            $ref: '#/definitions/main.ErrorResponse'
+            $ref: '#/definitions/bank-bug-server_internal_model.ErrorResponse'
+        "409":
+          description: Card number already exists
+          schema:
+            $ref: '#/definitions/bank-bug-server_internal_model.ErrorResponse'
         "500":
           description: Failed to create account/card
           schema:
-            $ref: '#/definitions/main.ErrorResponse'
+            $ref: '#/definitions/bank-bug-server_internal_model.ErrorResponse'
       summary: Create a new account and card
       tags:
       - accounts
@@ -237,15 +236,15 @@ paths:
         "200":
           description: Account details with cards
           schema:
-            $ref: '#/definitions/main.AccountWithCards'
+            $ref: '#/definitions/bank-bug-server_internal_model.AccountWithCards'
         "404":
           description: Account not found
           schema:
-            $ref: '#/definitions/main.ErrorResponse'
+            $ref: '#/definitions/bank-bug-server_internal_model.ErrorResponse'
         "500":
           description: Failed to get account
           schema:
-            $ref: '#/definitions/main.ErrorResponse'
+            $ref: '#/definitions/bank-bug-server_internal_model.ErrorResponse'
       summary: Get account by ID
       tags:
       - accounts
@@ -264,15 +263,15 @@ paths:
         "200":
           description: Account details with cards
           schema:
-            $ref: '#/definitions/main.AccountWithCards'
+            $ref: '#/definitions/bank-bug-server_internal_model.AccountWithCards'
         "404":
           description: Card not found
           schema:
-            $ref: '#/definitions/main.ErrorResponse'
+            $ref: '#/definitions/bank-bug-server_internal_model.ErrorResponse'
         "500":
           description: Failed to get account by card
           schema:
-            $ref: '#/definitions/main.ErrorResponse'
+            $ref: '#/definitions/bank-bug-server_internal_model.ErrorResponse'
       summary: Get account by card number
       tags:
       - accounts
@@ -286,18 +285,18 @@ paths:
         in: body
         name: data
         schema:
-          $ref: '#/definitions/main.GenerateTestDataRequest'
+          $ref: '#/definitions/bank-bug-server_internal_model.GenerateTestDataRequest'
       produces:
       - application/json
       responses:
         "200":
           description: Test data generated successfully
           schema:
-            $ref: '#/definitions/main.GenerateTestDataResponse'
+            $ref: '#/definitions/bank-bug-server_internal_model.GenerateTestDataResponse'
         "500":
           description: Failed to generate test data
           schema:
-            $ref: '#/definitions/main.ErrorResponse'
+            $ref: '#/definitions/bank-bug-server_internal_model.ErrorResponse'
       summary: Generate test data
       tags:
       - test-data
@@ -310,7 +309,7 @@ paths:
         "200":
           description: Application is healthy
           schema:
-            $ref: '#/definitions/main.HealthResponse'
+            $ref: '#/definitions/bank-bug-server_internal_model.HealthResponse'
       summary: Health check
       tags:
       - health
@@ -326,7 +325,7 @@ paths:
         name: transfer
         required: true
         schema:
-          $ref: '#/definitions/main.TransferRequest'
+          $ref: '#/definitions/bank-bug-server_internal_model.TransferRequest'
       produces:
       - application/json
       responses:
@@ -339,15 +338,15 @@ paths:
         "400":
           description: Invalid transfer details or insufficient funds
           schema:
-            $ref: '#/definitions/main.ErrorResponse'
+            $ref: '#/definitions/bank-bug-server_internal_model.ErrorResponse'
         "404":
           description: One or both cards not found
           schema:
-            $ref: '#/definitions/main.ErrorResponse'
+            $ref: '#/definitions/bank-bug-server_internal_model.ErrorResponse'
         "500":
           description: Transaction failed
           schema:
-            $ref: '#/definitions/main.ErrorResponse'
+            $ref: '#/definitions/bank-bug-server_internal_model.ErrorResponse'
       summary: Transfer funds between accounts
       tags:
       - transactions
@@ -361,12 +360,12 @@ paths:
           description: List of users
           schema:
             items:
-              $ref: '#/definitions/main.User'
+              $ref: '#/definitions/bank-bug-server_internal_model.User'
             type: array
         "500":
           description: Failed to get users
           schema:
-            $ref: '#/definitions/main.ErrorResponse'
+            $ref: '#/definitions/bank-bug-server_internal_model.ErrorResponse'
       summary: Get all users
       tags:
       - users
@@ -380,26 +379,26 @@ paths:
         name: user
         required: true
         schema:
-          $ref: '#/definitions/main.CreateUserRequest'
+          $ref: '#/definitions/bank-bug-server_internal_model.CreateUserRequest'
       produces:
       - application/json
       responses:
         "201":
           description: User created successfully
           schema:
-            $ref: '#/definitions/main.CreateUserResponse'
+            $ref: '#/definitions/bank-bug-server_internal_model.CreateUserResponse'
         "400":
           description: Username is required
           schema:
-            $ref: '#/definitions/main.ErrorResponse'
+            $ref: '#/definitions/bank-bug-server_internal_model.ErrorResponse'
         "409":
           description: User with this username already exists
           schema:
-            $ref: '#/definitions/main.ErrorResponse'
+            $ref: '#/definitions/bank-bug-server_internal_model.ErrorResponse'
         "500":
           description: Failed to create user
           schema:
-            $ref: '#/definitions/main.ErrorResponse'
+            $ref: '#/definitions/bank-bug-server_internal_model.ErrorResponse'
       summary: Create a new user
       tags:
       - users
@@ -418,15 +417,15 @@ paths:
         "200":
           description: User data with accounts and cards
           schema:
-            $ref: '#/definitions/main.UserWithAccounts'
+            $ref: '#/definitions/bank-bug-server_internal_model.UserWithAccounts'
         "404":
           description: User not found
           schema:
-            $ref: '#/definitions/main.ErrorResponse'
+            $ref: '#/definitions/bank-bug-server_internal_model.ErrorResponse'
         "500":
           description: Failed to get user data
           schema:
-            $ref: '#/definitions/main.ErrorResponse'
+            $ref: '#/definitions/bank-bug-server_internal_model.ErrorResponse'
       summary: Get user by ID
       tags:
       - users

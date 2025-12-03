@@ -18,10 +18,10 @@ func NewTransactionRepository(db *sql.DB) TransactionRepository {
 }
 
 func (r *transactionRepository) Create(ctx context.Context, tx *sql.Tx, transaction *model.Transaction) error {
-	// Convert Money (cents) to float64 for DECIMAL(10,2) storage
+	// Money.Value() will convert to int64 (cents) for BIGINT storage
 	_, err := tx.ExecContext(ctx,
 		"INSERT INTO transactions (source_account_id, destination_account_id, amount, status) VALUES ($1, $2, $3, $4)",
-		transaction.SourceAccountID, transaction.DestinationAccountID, transaction.Amount.ToFloat(), transaction.Status,
+		transaction.SourceAccountID, transaction.DestinationAccountID, transaction.Amount, transaction.Status,
 	)
 	if err != nil {
 		return fmt.Errorf("failed to create transaction: %w", err)

@@ -5,10 +5,7 @@ import (
 	"testing"
 
 	"github.com/dailymotion/allure-go"
-	"github.com/onsi/gomega"
 
-	"bank-bug-server-tests/client/apiclient/transactions"
-	"bank-bug-server-tests/client/models"
 	"tests/testtools"
 )
 
@@ -52,12 +49,7 @@ func TestTransfer_ConcurrentTransfers(t *testing.T) {
 				wg.Add(1)
 				go func() {
 					defer wg.Done()
-					params := transactions.NewPostTransactionsTransferParams()
-					params.Transfer = &models.MainTransferRequest{
-						SourceCardNumber:      &sourceCardNumber,
-						DestinationCardNumber: &destCardNumber,
-						Amount:                &transferAmountStr,
-					}
+					params := testtools.NewTransferParams(sourceCardNumber, destCardNumber, transferAmountStr)
 					resp, err := setup.Client.Transactions.PostTransactionsTransfer(params)
 					results <- transferResult{
 						success: err == nil,
@@ -90,13 +82,11 @@ func TestTransfer_ConcurrentTransfers(t *testing.T) {
 
 			// Assertions
 			// 1. Source balance should not be negative (banking invariant)
-			setup.G.Expect(finalSourceBalance.IsNegative()).To(gomega.BeFalse(), "source balance should not be negative")
+			testtools.ExpectFalse(t, finalSourceBalance.IsNegative(), "source balance should not be negative")
 
 			// 2. Final balances should match expected values
-			setup.G.Expect(finalSourceBalance).To(gomega.Equal(expectedSourceBalance),
-				"source balance should be %s, got %s", expectedSourceBalance, finalSourceBalance)
-			setup.G.Expect(finalDestBalance).To(gomega.Equal(expectedDestBalance),
-				"destination balance should be %s, got %s", expectedDestBalance, finalDestBalance)
+			testtools.ExpectEqual(t, finalSourceBalance, expectedSourceBalance, "source balance should be %s, got %s", expectedSourceBalance, finalSourceBalance)
+			testtools.ExpectEqual(t, finalDestBalance, expectedDestBalance, "destination balance should be %s, got %s", expectedDestBalance, finalDestBalance)
 
 			// 3. Total balance should remain consistent (banking invariant)
 			testtools.VerifyBalanceConsistencyWithMoney(t, setup.Env.Database.DB(), initialTotalBalance, finalTotalBalance)
@@ -132,12 +122,7 @@ func TestTransfer_ConcurrentSameTransfer(t *testing.T) {
 			// Prepare transfer request
 			transferAmountMoney := testtools.NewMoney(100, 0)
 			transferAmountStr := transferAmountMoney.ToDecimalString(2)
-			params := transactions.NewPostTransactionsTransferParams()
-			params.Transfer = &models.MainTransferRequest{
-				SourceCardNumber:      &sourceCardNumber,
-				DestinationCardNumber: &destCardNumber,
-				Amount:                &transferAmountStr,
-			}
+			params := testtools.NewTransferParams(sourceCardNumber, destCardNumber, transferAmountStr)
 
 			// Number of concurrent attempts
 			numAttempts := 5
@@ -191,9 +176,11 @@ func TestTransfer_ConcurrentSameTransfer(t *testing.T) {
 				actualDestChange := finalDestBalance.Sub(initialDestBalance)
 
 				// Changes should be multiples of transfer amount
-				setup.G.Expect(actualSourceChange).To(gomega.Equal(transferAmountMoney.Mul(int64(successCount))),
+				expectedSourceChange := transferAmountMoney.Mul(int64(successCount))
+				testtools.ExpectEqual(t, actualSourceChange, expectedSourceChange,
 					"source balance change should match number of successful transfers")
-				setup.G.Expect(actualDestChange).To(gomega.Equal(transferAmountMoney.Mul(int64(successCount))),
+				expectedDestChange := transferAmountMoney.Mul(int64(successCount))
+				testtools.ExpectEqual(t, actualDestChange, expectedDestChange,
 					"destination balance change should match number of successful transfers")
 			}
 

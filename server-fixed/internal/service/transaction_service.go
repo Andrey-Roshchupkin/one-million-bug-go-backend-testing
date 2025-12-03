@@ -50,7 +50,7 @@ func (s *transactionService) Transfer(ctx context.Context, req model.TransferReq
 	sourceCard, err := s.repo.Card.FindByNumber(ctx, req.SourceCardNumber)
 	if err != nil {
 		if err == model.ErrCardNotFound {
-			return fmt.Errorf("source card not found: %w", err)
+			return model.ErrCardNotFound
 		}
 		s.logger.WithError(err).Error("Failed to get source card")
 		return fmt.Errorf("failed to get source card: %w", err)
@@ -66,7 +66,7 @@ func (s *transactionService) Transfer(ctx context.Context, req model.TransferReq
 	destCard, err := s.repo.Card.FindByNumber(ctx, req.DestinationCardNumber)
 	if err != nil {
 		if err == model.ErrCardNotFound {
-			return fmt.Errorf("destination card not found: %w", err)
+			return model.ErrCardNotFound
 		}
 		s.logger.WithError(err).Error("Failed to get destination card")
 		return fmt.Errorf("failed to get destination card: %w", err)

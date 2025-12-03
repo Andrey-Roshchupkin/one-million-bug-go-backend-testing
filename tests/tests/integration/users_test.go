@@ -1,15 +1,12 @@
 package tests
 
 import (
-	"database/sql"
 	"fmt"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/dailymotion/allure-go"
-	"github.com/go-openapi/runtime"
-	"github.com/onsi/gomega"
 
 	"bank-bug-server-tests/client/apiclient/users"
 	"bank-bug-server-tests/client/models"
@@ -27,26 +24,23 @@ func TestCreateUser_HappyPath(t *testing.T) {
 			username := fmt.Sprintf("test_user_%d", time.Now().UnixNano())
 
 			// Prepare request
-			params := users.NewPostUsersParams()
-			params.User = &models.MainCreateUserRequest{
-				Username: &username,
-			}
+			params := testtools.NewCreateUserParams(username)
 
 			// Call create user endpoint
 			resp, err := setup.Client.Users.PostUsers(params)
 
 			// Assertions
-			setup.G.Expect(err).To(gomega.BeNil(), "create user endpoint should not return error")
+			testtools.ExpectNil(t, err, "create user endpoint should not return error")
 
 			// Validate response structure
 			testtools.AssertCreateUserResponse(t, resp)
 
 			// Verify user was created in database
-			verifyUserCreated(t, setup.Env.Database.DB(), int(resp.Payload.UserID), username)
+			testtools.VerifyUserInDB(t, setup.Env.Database.DB(), resp.Payload.UserID, username)
 
 			// Verify database state changed correctly
 			finalSnapshot := testtools.GetDBSnapshot(t, setup.Env.Database.DB())
-			verifyUserDBCreation(t, setup.InitialSnapshot, finalSnapshot)
+			testtools.VerifyUserCreation(t, setup.InitialSnapshot, finalSnapshot)
 		}),
 	)
 }
@@ -60,23 +54,17 @@ func TestCreateUser_EmptyUsername(t *testing.T) {
 
 			// Prepare request with empty username
 			emptyUsername := ""
-			params := users.NewPostUsersParams()
-			params.User = &models.MainCreateUserRequest{
-				Username: &emptyUsername,
-			}
+			params := testtools.NewCreateUserParams(emptyUsername)
 
 			// Call create user endpoint
 			resp, err := setup.Client.Users.PostUsers(params)
 
 			// Assertions - should return error (400 Bad Request)
-			setup.G.Expect(err).ToNot(gomega.BeNil(), "create user endpoint should return error for empty username")
-			setup.G.Expect(resp).To(gomega.BeNil(), "response should be nil on error")
+			testtools.ExpectError(t, err, "create user endpoint should return error for empty username")
+			testtools.ExpectNil(t, resp, "response should be nil on error")
 
 			// Verify error is 400 Bad Request
-			apiErr, ok := err.(*runtime.APIError)
-			if ok {
-				setup.G.Expect(apiErr.Code).To(gomega.Equal(400), "should return 400 Bad Request")
-			}
+			testtools.ExpectAPIError(t, err, 400, "should return 400 Bad Request")
 
 			// Verify database was not modified
 			setup.VerifyNoDBChanges(t)
@@ -96,19 +84,17 @@ func TestCreateUser_MissingUsername(t *testing.T) {
 			params.User = &models.MainCreateUserRequest{
 				Username: nil,
 			}
+			// Note: Can't use NewCreateUserParams here because username is nil
 
 			// Call create user endpoint
 			resp, err := setup.Client.Users.PostUsers(params)
 
 			// Assertions - should return error (400 Bad Request)
-			setup.G.Expect(err).ToNot(gomega.BeNil(), "create user endpoint should return error when username is missing")
-			setup.G.Expect(resp).To(gomega.BeNil(), "response should be nil on error")
+			testtools.ExpectError(t, err, "create user endpoint should return error when username is missing")
+			testtools.ExpectNil(t, resp, "response should be nil on error")
 
 			// Verify error is 400 Bad Request
-			apiErr, ok := err.(*runtime.APIError)
-			if ok {
-				setup.G.Expect(apiErr.Code).To(gomega.Equal(400), "should return 400 Bad Request")
-			}
+			testtools.ExpectAPIError(t, err, 400, "should return 400 Bad Request")
 
 			// Verify database was not modified
 			setup.VerifyNoDBChanges(t)
@@ -127,41 +113,31 @@ func TestCreateUser_DuplicateUsername(t *testing.T) {
 			username := fmt.Sprintf("test_user_%d", time.Now().UnixNano())
 
 			// Create first user
-			params1 := users.NewPostUsersParams()
-			params1.User = &models.MainCreateUserRequest{
-				Username: &username,
-			}
+			params1 := testtools.NewCreateUserParams(username)
 			resp1, err1 := setup.Client.Users.PostUsers(params1)
-			setup.G.Expect(err1).To(gomega.BeNil(), "first user creation should succeed")
+			testtools.ExpectNil(t, err1, "first user creation should succeed")
 			testtools.AssertCreateUserResponse(t, resp1)
 
 			// Get snapshot after first creation
 			afterFirstSnapshot := testtools.GetDBSnapshot(t, setup.Env.Database.DB())
 
 			// Try to create user with same username (should fail)
-			params2 := users.NewPostUsersParams()
-			params2.User = &models.MainCreateUserRequest{
-				Username: &username,
-			}
+			params2 := testtools.NewCreateUserParams(username)
 			resp2, err2 := setup.Client.Users.PostUsers(params2)
 
 			// Assertions - should return error (409 Conflict)
-			setup.G.Expect(err2).ToNot(gomega.BeNil(), "create user endpoint should return error for duplicate username")
-			setup.G.Expect(resp2).To(gomega.BeNil(), "response should be nil on error")
+			testtools.ExpectError(t, err2, "create user endpoint should return error for duplicate username")
+			testtools.ExpectNil(t, resp2, "response should be nil on error")
 
 			// Verify error is 409 Conflict
-			apiErr, ok := err2.(*runtime.APIError)
-			if ok {
-				setup.G.Expect(apiErr.Code).To(gomega.Equal(409), "should return 409 Conflict")
-			}
+			testtools.ExpectAPIError(t, err2, 409, "should return 409 Conflict")
 
 			// Verify database was not modified by second call (idempotency check)
 			finalSnapshot := testtools.GetDBSnapshot(t, setup.Env.Database.DB())
 			testtools.VerifyNoDBChanges(t, afterFirstSnapshot, finalSnapshot)
 
 			// Verify only one user was created total
-			setup.G.Expect(finalSnapshot["users"]).To(gomega.Equal(setup.InitialSnapshot["users"]+1),
-				"only one user should be created despite duplicate attempt")
+			testtools.ExpectEqual(t, finalSnapshot["users"], setup.InitialSnapshot["users"]+1, "only one user should be created despite duplicate attempt")
 		}),
 	)
 }
@@ -177,10 +153,7 @@ func TestCreateUser_LongUsername(t *testing.T) {
 			longUsername := strings.Repeat("a", 255)
 
 			// Prepare request
-			params := users.NewPostUsersParams()
-			params.User = &models.MainCreateUserRequest{
-				Username: &longUsername,
-			}
+			params := testtools.NewCreateUserParams(longUsername)
 
 			// Call create user endpoint
 			resp, err := setup.Client.Users.PostUsers(params)
@@ -188,71 +161,24 @@ func TestCreateUser_LongUsername(t *testing.T) {
 			// Assertions - should succeed or fail gracefully
 			if err != nil {
 				// If it fails, it should be a validation error (400)
-				apiErr, ok := err.(*runtime.APIError)
-				if ok {
-					setup.G.Expect(apiErr.Code).To(gomega.BeNumerically(">=", 400),
-						"should return 400+ error if validation fails")
-				}
+				testtools.ExpectAPIErrorRange(t, err, 400, 0, "should return 400+ error if validation fails")
 			} else {
 				// If it succeeds, verify user was created
 				testtools.AssertCreateUserResponse(t, resp)
-				verifyUserCreated(t, setup.Env.Database.DB(), int(resp.Payload.UserID), longUsername)
+				testtools.VerifyUserInDB(t, setup.Env.Database.DB(), resp.Payload.UserID, longUsername)
 			}
 
 			// Verify database state
 			finalSnapshot := testtools.GetDBSnapshot(t, setup.Env.Database.DB())
 			if err == nil {
 				// If successful, verify one user was added
-				verifyUserDBCreation(t, setup.InitialSnapshot, finalSnapshot)
+				testtools.VerifyUserCreation(t, setup.InitialSnapshot, finalSnapshot)
 			} else {
 				// If failed, verify no changes
 				testtools.VerifyNoDBChanges(t, setup.InitialSnapshot, finalSnapshot)
 			}
 		}),
 	)
-}
-
-// verifyUserCreated checks that the user exists in the database with correct data
-func verifyUserCreated(t *testing.T, db *sql.DB, userID int, username string) {
-	t.Helper()
-
-	var dbUsername string
-	err := db.QueryRow(testtools.QuerySelectUserByID, userID).Scan(&dbUsername)
-	if err == sql.ErrNoRows {
-		t.Errorf("user with ID %d was not found in database", userID)
-		return
-	}
-	if err != nil {
-		t.Fatalf("failed to query user: %v", err)
-	}
-
-	if dbUsername != username {
-		t.Errorf("expected username '%s', got '%s'", username, dbUsername)
-	}
-}
-
-// verifyUserDBCreation verifies that exactly one user was added to the database
-func verifyUserDBCreation(t *testing.T, initial, final map[string]int) {
-	t.Helper()
-
-	initialUsers := initial["users"]
-	finalUsers := final["users"]
-
-	if finalUsers != initialUsers+1 {
-		t.Errorf("expected users count to increase by 1 (from %d to %d), but got %d",
-			initialUsers, initialUsers+1, finalUsers)
-	}
-
-	// Verify other tables were not modified
-	otherTables := []string{"accounts", "cards", "transactions"}
-	for _, table := range otherTables {
-		initialCount := initial[table]
-		finalCount := final[table]
-		if initialCount != finalCount {
-			t.Errorf("table %s: record count changed from %d to %d (create user should not modify %s)",
-				table, initialCount, finalCount, table)
-		}
-	}
 }
 
 func TestGetUsers_HappyPath(t *testing.T) {
@@ -267,7 +193,7 @@ func TestGetUsers_HappyPath(t *testing.T) {
 			resp, err := setup.Client.Users.GetUsers(params)
 
 			// Assertions
-			setup.G.Expect(err).To(gomega.BeNil(), "get users endpoint should not return error")
+			testtools.ExpectNil(t, err, "get users endpoint should not return error")
 
 			// Validate response structure
 			testtools.AssertGetUsersResponse(t, resp)
@@ -297,7 +223,7 @@ func TestGetUsers_WithExistingUsers(t *testing.T) {
 			resp, err := setup.Client.Users.GetUsers(params)
 
 			// Assertions
-			setup.G.Expect(err).To(gomega.BeNil(), "get users endpoint should not return error")
+			testtools.ExpectNil(t, err, "get users endpoint should not return error")
 
 			// Validate response structure
 			testtools.AssertGetUsersResponse(t, resp)
@@ -313,8 +239,8 @@ func TestGetUsers_WithExistingUsers(t *testing.T) {
 					foundUser2 = true
 				}
 			}
-			setup.G.Expect(foundUser1).To(gomega.BeTrue(), "created user 1 should be in the list")
-			setup.G.Expect(foundUser2).To(gomega.BeTrue(), "created user 2 should be in the list")
+			testtools.ExpectTrue(t, foundUser1, "created user 1 should be in the list")
+			testtools.ExpectTrue(t, foundUser2, "created user 2 should be in the list")
 
 			// Verify database was not modified (read-only operation)
 			finalSnapshot := testtools.GetDBSnapshot(t, setup.Env.Database.DB())
@@ -334,7 +260,7 @@ func TestGetUsers_Idempotency(t *testing.T) {
 			params := users.NewGetUsersParams()
 			for i := 0; i < 5; i++ {
 				resp, err := setup.Client.Users.GetUsers(params)
-				setup.G.Expect(err).To(gomega.BeNil(), "get users endpoint should not return error on call %d", i+1)
+				testtools.ExpectNil(t, err, "get users endpoint should not return error on call %d", i+1)
 				testtools.AssertGetUsersResponse(t, resp)
 			}
 
@@ -363,14 +289,14 @@ func TestGetUserByID_HappyPath(t *testing.T) {
 			resp, err := setup.Client.Users.GetUsersUserID(params)
 
 			// Assertions
-			setup.G.Expect(err).To(gomega.BeNil(), "get user by ID endpoint should not return error")
+			testtools.ExpectNil(t, err, "get user by ID endpoint should not return error")
 
 			// Validate response structure
 			testtools.AssertGetUserByIDResponse(t, resp)
 
 			// Verify user data
-			setup.G.Expect(resp.Payload.UserID).To(gomega.Equal(userID), "userID should match")
-			setup.G.Expect(resp.Payload.Username).To(gomega.Equal(username), "username should match")
+			testtools.ExpectEqual(t, resp.Payload.UserID, userID, "userID should match")
+			testtools.ExpectEqual(t, resp.Payload.Username, username, "username should match")
 
 			// Verify user in database
 			testtools.VerifyUserInDB(t, setup.Env.Database.DB(), userID, username)
@@ -419,16 +345,11 @@ func TestGetUserByID_ErrorCases(t *testing.T) {
 					resp, err := setup.Client.Users.GetUsersUserID(params)
 
 					// Assertions - should return error
-					setup.G.Expect(err).ToNot(gomega.BeNil(), "should return error for %s", tc.name)
-					setup.G.Expect(resp).To(gomega.BeNil(), "response should be nil on error")
+					testtools.ExpectError(t, err, "should return error for %s", tc.name)
+					testtools.ExpectNil(t, resp, "response should be nil on error")
 
 					// Verify error is expected status code (400 or 404)
-					apiErr, ok := err.(*runtime.APIError)
-					if ok {
-						// Accept either 400 or 404 as valid error codes
-						setup.G.Expect(apiErr.Code).To(gomega.BeNumerically(">=", 400), "should return 400+ error for %s", tc.name)
-						setup.G.Expect(apiErr.Code).To(gomega.BeNumerically("<", 500), "should not return 500+ error for %s", tc.name)
-					}
+					testtools.ExpectAPIErrorRange(t, err, 400, 500, "should return 400+ error for %s", tc.name)
 				})
 			}
 
@@ -456,10 +377,10 @@ func TestGetUserByID_Idempotency(t *testing.T) {
 			params.UserID = userID
 			for i := 0; i < 5; i++ {
 				resp, err := setup.Client.Users.GetUsersUserID(params)
-				setup.G.Expect(err).To(gomega.BeNil(), "get user by ID endpoint should not return error on call %d", i+1)
+				testtools.ExpectNil(t, err, "get user by ID endpoint should not return error on call %d", i+1)
 				testtools.AssertGetUserByIDResponse(t, resp)
-				setup.G.Expect(resp.Payload.UserID).To(gomega.Equal(userID), "userID should match on call %d", i+1)
-				setup.G.Expect(resp.Payload.Username).To(gomega.Equal(username), "username should match on call %d", i+1)
+				testtools.ExpectEqual(t, resp.Payload.UserID, userID, "userID should match on call %d", i+1)
+				testtools.ExpectEqual(t, resp.Payload.Username, username, "username should match on call %d", i+1)
 			}
 
 			// Verify database was not modified after multiple calls

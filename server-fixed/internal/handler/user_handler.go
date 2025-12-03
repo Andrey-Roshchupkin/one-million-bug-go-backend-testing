@@ -6,6 +6,7 @@ import (
 
 	"bank-bug-server-fixed/internal/model"
 	"bank-bug-server-fixed/internal/service"
+
 	"github.com/gin-gonic/gin"
 	"github.com/sirupsen/logrus"
 )
@@ -29,11 +30,11 @@ func NewUserHandler(userService service.UserService, logger *logrus.Logger) *Use
 // @Tags users
 // @Accept json
 // @Produce json
-// @Param user body main.CreateUserRequest true "User data"
-// @Success 201 {object} main.CreateUserResponse "User created successfully"
-// @Failure 400 {object} main.ErrorResponse "Username is required"
-// @Failure 409 {object} main.ErrorResponse "User with this username already exists"
-// @Failure 500 {object} main.ErrorResponse "Failed to create user"
+// @Param user body model.CreateUserRequest true "User data"
+// @Success 201 {object} model.CreateUserResponse "User created successfully"
+// @Failure 400 {object} model.ErrorResponse "Username is required"
+// @Failure 409 {object} model.ErrorResponse "User with this username already exists"
+// @Failure 500 {object} model.ErrorResponse "Failed to create user"
 // @Router /users [post]
 func (h *UserHandler) CreateUser(c *gin.Context) {
 	ctx, cancel := getContextWithTimeout(c)
@@ -59,8 +60,8 @@ func (h *UserHandler) CreateUser(c *gin.Context) {
 // @Description Retrieves a list of all users
 // @Tags users
 // @Produce json
-// @Success 200 {array} main.User "List of users"
-// @Failure 500 {object} main.ErrorResponse "Failed to get users"
+// @Success 200 {array} model.User "List of users"
+// @Failure 500 {object} model.ErrorResponse "Failed to get users"
 // @Router /users [get]
 func (h *UserHandler) GetUsers(c *gin.Context) {
 	ctx, cancel := getContextWithTimeout(c)
@@ -81,9 +82,9 @@ func (h *UserHandler) GetUsers(c *gin.Context) {
 // @Tags users
 // @Produce json
 // @Param userId path int true "User ID"
-// @Success 200 {object} main.UserWithAccounts "User data with accounts and cards"
-// @Failure 404 {object} main.ErrorResponse "User not found"
-// @Failure 500 {object} main.ErrorResponse "Failed to get user data"
+// @Success 200 {object} model.UserWithAccounts "User data with accounts and cards"
+// @Failure 404 {object} model.ErrorResponse "User not found"
+// @Failure 500 {object} model.ErrorResponse "Failed to get user data"
 // @Router /users/{userId} [get]
 func (h *UserHandler) GetUserByID(c *gin.Context) {
 	ctx, cancel := getContextWithTimeout(c)
@@ -104,4 +105,3 @@ func (h *UserHandler) GetUserByID(c *gin.Context) {
 
 	c.JSON(http.StatusOK, user)
 }
-

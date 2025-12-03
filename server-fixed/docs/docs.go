@@ -35,7 +35,7 @@ const docTemplate = `{
                         "in": "body",
                         "required": true,
                         "schema": {
-                            "$ref": "#/definitions/main.CreateAccountRequest"
+                            "$ref": "#/definitions/bank-bug-server-fixed_internal_model.CreateAccountRequest"
                         }
                     }
                 ],
@@ -43,31 +43,31 @@ const docTemplate = `{
                     "201": {
                         "description": "Account and card created successfully",
                         "schema": {
-                            "$ref": "#/definitions/main.CreateAccountResponse"
+                            "$ref": "#/definitions/bank-bug-server-fixed_internal_model.CreateAccountResponse"
                         }
                     },
                     "400": {
                         "description": "Invalid input",
                         "schema": {
-                            "$ref": "#/definitions/main.ErrorResponse"
+                            "$ref": "#/definitions/bank-bug-server-fixed_internal_model.ErrorResponse"
                         }
                     },
                     "404": {
                         "description": "User not found",
                         "schema": {
-                            "$ref": "#/definitions/main.ErrorResponse"
+                            "$ref": "#/definitions/bank-bug-server-fixed_internal_model.ErrorResponse"
                         }
                     },
                     "409": {
                         "description": "Card number already exists",
                         "schema": {
-                            "$ref": "#/definitions/main.ErrorResponse"
+                            "$ref": "#/definitions/bank-bug-server-fixed_internal_model.ErrorResponse"
                         }
                     },
                     "500": {
                         "description": "Failed to create account/card",
                         "schema": {
-                            "$ref": "#/definitions/main.ErrorResponse"
+                            "$ref": "#/definitions/bank-bug-server-fixed_internal_model.ErrorResponse"
                         }
                     }
                 }
@@ -96,19 +96,19 @@ const docTemplate = `{
                     "200": {
                         "description": "Account details with cards",
                         "schema": {
-                            "$ref": "#/definitions/main.AccountWithCards"
+                            "$ref": "#/definitions/bank-bug-server-fixed_internal_model.AccountWithCards"
                         }
                     },
                     "404": {
                         "description": "Card not found",
                         "schema": {
-                            "$ref": "#/definitions/main.ErrorResponse"
+                            "$ref": "#/definitions/bank-bug-server-fixed_internal_model.ErrorResponse"
                         }
                     },
                     "500": {
                         "description": "Failed to get account by card",
                         "schema": {
-                            "$ref": "#/definitions/main.ErrorResponse"
+                            "$ref": "#/definitions/bank-bug-server-fixed_internal_model.ErrorResponse"
                         }
                     }
                 }
@@ -137,19 +137,19 @@ const docTemplate = `{
                     "200": {
                         "description": "Account details with cards",
                         "schema": {
-                            "$ref": "#/definitions/main.AccountWithCards"
+                            "$ref": "#/definitions/bank-bug-server-fixed_internal_model.AccountWithCards"
                         }
                     },
                     "404": {
                         "description": "Account not found",
                         "schema": {
-                            "$ref": "#/definitions/main.ErrorResponse"
+                            "$ref": "#/definitions/bank-bug-server-fixed_internal_model.ErrorResponse"
                         }
                     },
                     "500": {
                         "description": "Failed to get account",
                         "schema": {
-                            "$ref": "#/definitions/main.ErrorResponse"
+                            "$ref": "#/definitions/bank-bug-server-fixed_internal_model.ErrorResponse"
                         }
                     }
                 }
@@ -174,7 +174,7 @@ const docTemplate = `{
                         "name": "data",
                         "in": "body",
                         "schema": {
-                            "$ref": "#/definitions/main.GenerateTestDataRequest"
+                            "$ref": "#/definitions/bank-bug-server-fixed_internal_model.GenerateTestDataRequest"
                         }
                     }
                 ],
@@ -182,13 +182,13 @@ const docTemplate = `{
                     "200": {
                         "description": "Test data generated successfully",
                         "schema": {
-                            "$ref": "#/definitions/main.GenerateTestDataResponse"
+                            "$ref": "#/definitions/bank-bug-server-fixed_internal_model.GenerateTestDataResponse"
                         }
                     },
                     "500": {
                         "description": "Failed to generate test data",
                         "schema": {
-                            "$ref": "#/definitions/main.ErrorResponse"
+                            "$ref": "#/definitions/bank-bug-server-fixed_internal_model.ErrorResponse"
                         }
                     }
                 }
@@ -208,7 +208,7 @@ const docTemplate = `{
                     "200": {
                         "description": "Application is healthy",
                         "schema": {
-                            "$ref": "#/definitions/main.HealthResponse"
+                            "$ref": "#/definitions/bank-bug-server-fixed_internal_model.HealthResponse"
                         }
                     }
                 }
@@ -234,7 +234,7 @@ const docTemplate = `{
                         "in": "body",
                         "required": true,
                         "schema": {
-                            "$ref": "#/definitions/main.TransferRequest"
+                            "$ref": "#/definitions/bank-bug-server-fixed_internal_model.TransferRequest"
                         }
                     }
                 ],
@@ -251,19 +251,19 @@ const docTemplate = `{
                     "400": {
                         "description": "Invalid transfer details or insufficient funds",
                         "schema": {
-                            "$ref": "#/definitions/main.ErrorResponse"
+                            "$ref": "#/definitions/bank-bug-server-fixed_internal_model.ErrorResponse"
                         }
                     },
                     "404": {
                         "description": "One or both cards not found",
                         "schema": {
-                            "$ref": "#/definitions/main.ErrorResponse"
+                            "$ref": "#/definitions/bank-bug-server-fixed_internal_model.ErrorResponse"
                         }
                     },
                     "500": {
                         "description": "Transaction failed",
                         "schema": {
-                            "$ref": "#/definitions/main.ErrorResponse"
+                            "$ref": "#/definitions/bank-bug-server-fixed_internal_model.ErrorResponse"
                         }
                     }
                 }
@@ -285,14 +285,14 @@ const docTemplate = `{
                         "schema": {
                             "type": "array",
                             "items": {
-                                "$ref": "#/definitions/main.User"
+                                "$ref": "#/definitions/bank-bug-server-fixed_internal_model.User"
                             }
                         }
                     },
                     "500": {
                         "description": "Failed to get users",
                         "schema": {
-                            "$ref": "#/definitions/main.ErrorResponse"
+                            "$ref": "#/definitions/bank-bug-server-fixed_internal_model.ErrorResponse"
                         }
                     }
                 }
@@ -316,7 +316,7 @@ const docTemplate = `{
                         "in": "body",
                         "required": true,
                         "schema": {
-                            "$ref": "#/definitions/main.CreateUserRequest"
+                            "$ref": "#/definitions/bank-bug-server-fixed_internal_model.CreateUserRequest"
                         }
                     }
                 ],
@@ -324,25 +324,25 @@ const docTemplate = `{
                     "201": {
                         "description": "User created successfully",
                         "schema": {
-                            "$ref": "#/definitions/main.CreateUserResponse"
+                            "$ref": "#/definitions/bank-bug-server-fixed_internal_model.CreateUserResponse"
                         }
                     },
                     "400": {
                         "description": "Username is required",
                         "schema": {
-                            "$ref": "#/definitions/main.ErrorResponse"
+                            "$ref": "#/definitions/bank-bug-server-fixed_internal_model.ErrorResponse"
                         }
                     },
                     "409": {
                         "description": "User with this username already exists",
                         "schema": {
-                            "$ref": "#/definitions/main.ErrorResponse"
+                            "$ref": "#/definitions/bank-bug-server-fixed_internal_model.ErrorResponse"
                         }
                     },
                     "500": {
                         "description": "Failed to create user",
                         "schema": {
-                            "$ref": "#/definitions/main.ErrorResponse"
+                            "$ref": "#/definitions/bank-bug-server-fixed_internal_model.ErrorResponse"
                         }
                     }
                 }
@@ -371,19 +371,19 @@ const docTemplate = `{
                     "200": {
                         "description": "User data with accounts and cards",
                         "schema": {
-                            "$ref": "#/definitions/main.UserWithAccounts"
+                            "$ref": "#/definitions/bank-bug-server-fixed_internal_model.UserWithAccounts"
                         }
                     },
                     "404": {
                         "description": "User not found",
                         "schema": {
-                            "$ref": "#/definitions/main.ErrorResponse"
+                            "$ref": "#/definitions/bank-bug-server-fixed_internal_model.ErrorResponse"
                         }
                     },
                     "500": {
                         "description": "Failed to get user data",
                         "schema": {
-                            "$ref": "#/definitions/main.ErrorResponse"
+                            "$ref": "#/definitions/bank-bug-server-fixed_internal_model.ErrorResponse"
                         }
                     }
                 }
@@ -391,7 +391,7 @@ const docTemplate = `{
         }
     },
     "definitions": {
-        "main.AccountWithCards": {
+        "bank-bug-server-fixed_internal_model.AccountWithCards": {
             "type": "object",
             "properties": {
                 "account_id": {
@@ -402,12 +402,14 @@ const docTemplate = `{
                     "type": "string"
                 },
                 "balance": {
-                    "type": "number"
+                    "description": "stored in cents, serialized as decimal string",
+                    "type": "string",
+                    "example": "1000.50"
                 },
                 "cards": {
                     "type": "array",
                     "items": {
-                        "$ref": "#/definitions/main.Card"
+                        "$ref": "#/definitions/bank-bug-server-fixed_internal_model.Card"
                     }
                 },
                 "status": {
@@ -419,7 +421,7 @@ const docTemplate = `{
                 }
             }
         },
-        "main.Card": {
+        "bank-bug-server-fixed_internal_model.Card": {
             "type": "object",
             "properties": {
                 "account_id": {
@@ -437,12 +439,12 @@ const docTemplate = `{
                 }
             }
         },
-        "main.CreateAccountRequest": {
-            "description": "Create account request model",
+        "bank-bug-server-fixed_internal_model.CreateAccountRequest": {
             "type": "object",
             "required": [
                 "accountType",
                 "cardNumber",
+                "initialBalance",
                 "userId"
             ],
             "properties": {
@@ -459,8 +461,9 @@ const docTemplate = `{
                     "example": "1234567890123456"
                 },
                 "initialBalance": {
-                    "type": "number",
-                    "example": 1000
+                    "description": "Decimal string, e.g., \"1000.00\"",
+                    "type": "string",
+                    "example": "1000.00"
                 },
                 "status": {
                     "type": "string",
@@ -476,8 +479,7 @@ const docTemplate = `{
                 }
             }
         },
-        "main.CreateAccountResponse": {
-            "description": "Create account response model",
+        "bank-bug-server-fixed_internal_model.CreateAccountResponse": {
             "type": "object",
             "properties": {
                 "accountId": {
@@ -494,8 +496,7 @@ const docTemplate = `{
                 }
             }
         },
-        "main.CreateUserRequest": {
-            "description": "Create user request model",
+        "bank-bug-server-fixed_internal_model.CreateUserRequest": {
             "type": "object",
             "required": [
                 "username"
@@ -507,8 +508,7 @@ const docTemplate = `{
                 }
             }
         },
-        "main.CreateUserResponse": {
-            "description": "Create user response model",
+        "bank-bug-server-fixed_internal_model.CreateUserResponse": {
             "type": "object",
             "properties": {
                 "message": {
@@ -521,8 +521,7 @@ const docTemplate = `{
                 }
             }
         },
-        "main.ErrorResponse": {
-            "description": "Error response model",
+        "bank-bug-server-fixed_internal_model.ErrorResponse": {
             "type": "object",
             "properties": {
                 "details": {
@@ -535,8 +534,7 @@ const docTemplate = `{
                 }
             }
         },
-        "main.GenerateTestDataRequest": {
-            "description": "Generate test data request model",
+        "bank-bug-server-fixed_internal_model.GenerateTestDataRequest": {
             "type": "object",
             "properties": {
                 "accountsPerUser": {
@@ -546,14 +544,14 @@ const docTemplate = `{
                     "example": 2
                 },
                 "balanceMax": {
-                    "type": "number",
-                    "minimum": 0,
-                    "example": 10000
+                    "description": "Decimal string",
+                    "type": "string",
+                    "example": "10000.00"
                 },
                 "balanceMin": {
-                    "type": "number",
-                    "minimum": 0,
-                    "example": 1000
+                    "description": "Decimal string",
+                    "type": "string",
+                    "example": "1000.00"
                 },
                 "numberOfUsers": {
                     "type": "integer",
@@ -563,8 +561,7 @@ const docTemplate = `{
                 }
             }
         },
-        "main.GenerateTestDataResponse": {
-            "description": "Generate test data response model",
+        "bank-bug-server-fixed_internal_model.GenerateTestDataResponse": {
             "type": "object",
             "properties": {
                 "message": {
@@ -573,8 +570,7 @@ const docTemplate = `{
                 }
             }
         },
-        "main.HealthResponse": {
-            "description": "Health check response model",
+        "bank-bug-server-fixed_internal_model.HealthResponse": {
             "type": "object",
             "properties": {
                 "status": {
@@ -591,8 +587,7 @@ const docTemplate = `{
                 }
             }
         },
-        "main.TransferRequest": {
-            "description": "Transfer request model",
+        "bank-bug-server-fixed_internal_model.TransferRequest": {
             "type": "object",
             "required": [
                 "amount",
@@ -601,9 +596,9 @@ const docTemplate = `{
             ],
             "properties": {
                 "amount": {
-                    "type": "number",
-                    "minimum": 0.01,
-                    "example": 100.5
+                    "description": "Decimal string, e.g., \"100.50\"",
+                    "type": "string",
+                    "example": "100.50"
                 },
                 "destinationCardNumber": {
                     "type": "string",
@@ -615,7 +610,7 @@ const docTemplate = `{
                 }
             }
         },
-        "main.User": {
+        "bank-bug-server-fixed_internal_model.User": {
             "type": "object",
             "properties": {
                 "user_id": {
@@ -626,13 +621,13 @@ const docTemplate = `{
                 }
             }
         },
-        "main.UserWithAccounts": {
+        "bank-bug-server-fixed_internal_model.UserWithAccounts": {
             "type": "object",
             "properties": {
                 "accounts": {
                     "type": "array",
                     "items": {
-                        "$ref": "#/definitions/main.AccountWithCards"
+                        "$ref": "#/definitions/bank-bug-server-fixed_internal_model.AccountWithCards"
                     }
                 },
                 "user_id": {

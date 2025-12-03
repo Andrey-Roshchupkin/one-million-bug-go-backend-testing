@@ -4,7 +4,6 @@ import (
 	"context"
 	"fmt"
 	"math/rand"
-	"time"
 
 	"bank-bug-server-fixed/internal/model"
 	"bank-bug-server-fixed/internal/repository"
@@ -57,8 +56,6 @@ func (s *testDataService) GenerateTestData(ctx context.Context, req model.Genera
 		"number_of_users":   numberOfUsers,
 		"accounts_per_user": accountsPerUser,
 	}).Info("Generating test data")
-
-	rand.Seed(time.Now().UnixNano())
 
 	for i := 0; i < numberOfUsers; i++ {
 		username := "user_" + uuid.New().String()[:8]

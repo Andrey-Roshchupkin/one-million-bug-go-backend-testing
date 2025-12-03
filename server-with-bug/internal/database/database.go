@@ -32,9 +32,10 @@ func NewDatabase(connString string) (*Database, error) {
 	return database, nil
 }
 
-// initialize creates all necessary tables
-func (d *Database) initialize() error {
-	schema := `
+// GetSchema returns the database schema SQL
+// This is exported so tests can use the same schema as the server
+func GetSchema() string {
+	return `
 		CREATE TABLE IF NOT EXISTS users (
 			user_id SERIAL PRIMARY KEY,
 			username VARCHAR(255) UNIQUE NOT NULL,
@@ -45,7 +46,7 @@ func (d *Database) initialize() error {
 			account_id SERIAL PRIMARY KEY,
 			user_id INTEGER NOT NULL,
 			account_type VARCHAR(50) NOT NULL CHECK(account_type IN ('debit', 'investment')),
-			balance DECIMAL(10, 2) NOT NULL DEFAULT 0.0,
+			balance BIGINT NOT NULL DEFAULT 0,
 			status VARCHAR(50) NOT NULL CHECK(status IN ('active', 'blocked')) DEFAULT 'active',
 			FOREIGN KEY(user_id) REFERENCES users(user_id) ON DELETE CASCADE
 		);
@@ -62,13 +63,18 @@ func (d *Database) initialize() error {
 			transaction_id SERIAL PRIMARY KEY,
 			source_account_id INTEGER NOT NULL,
 			destination_account_id INTEGER NOT NULL,
-			amount DECIMAL(10, 2) NOT NULL,
+			amount BIGINT NOT NULL,
 			status VARCHAR(50) NOT NULL CHECK(status IN ('pending', 'completed', 'failed', 'returned')),
 			timestamp TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
 			FOREIGN KEY(source_account_id) REFERENCES accounts(account_id) ON DELETE CASCADE,
 			FOREIGN KEY(destination_account_id) REFERENCES accounts(account_id) ON DELETE CASCADE
 		);
 	`
+}
+
+// initialize creates all necessary tables
+func (d *Database) initialize() error {
+	schema := GetSchema()
 
 	if _, err := d.db.Exec(schema); err != nil {
 		return fmt.Errorf("failed to create tables: %w", err)

@@ -40,8 +40,8 @@ type AppConfig struct {
 	GenerateTestData bool
 	TestUsers        int
 	TestAccounts     int
-	TestBalanceMin   float64
-	TestBalanceMax   float64
+	TestBalanceMin   string
+	TestBalanceMax   string
 }
 
 func Load() (*Config, error) {
@@ -65,8 +65,8 @@ func Load() (*Config, error) {
 			GenerateTestData: getEnv("GENERATE_TEST_DATA", "false") == "true",
 			TestUsers:        getEnvAsInt("TEST_USERS", 5),
 			TestAccounts:     getEnvAsInt("TEST_ACCOUNTS", 2),
-			TestBalanceMin:   getEnvAsFloat("TEST_BALANCE_MIN", 1000.0),
-			TestBalanceMax:   getEnvAsFloat("TEST_BALANCE_MAX", 10000.0),
+			TestBalanceMin:   getEnv("TEST_BALANCE_MIN", "1000.00"),
+			TestBalanceMax:   getEnv("TEST_BALANCE_MAX", "10000.00"),
 		},
 	}
 
@@ -87,12 +87,8 @@ func (c *Config) validate() error {
 	if c.Database.DBName == "" {
 		return fmt.Errorf("database name is required")
 	}
-	if c.App.TestBalanceMin < 0 || c.App.TestBalanceMax < 0 {
-		return fmt.Errorf("test balance values must be non-negative")
-	}
-	if c.App.TestBalanceMin > c.App.TestBalanceMax {
-		return fmt.Errorf("test balance min must be less than max")
-	}
+	// Validate balance strings by parsing them as Money
+	// Validation will happen when parsing in testdata_service
 	return nil
 }
 
@@ -107,15 +103,6 @@ func getEnvAsInt(key string, defaultValue int) int {
 	if value := os.Getenv(key); value != "" {
 		if intValue, err := strconv.Atoi(value); err == nil {
 			return intValue
-		}
-	}
-	return defaultValue
-}
-
-func getEnvAsFloat(key string, defaultValue float64) float64 {
-	if value := os.Getenv(key); value != "" {
-		if floatValue, err := strconv.ParseFloat(value, 64); err == nil {
-			return floatValue
 		}
 	}
 	return defaultValue

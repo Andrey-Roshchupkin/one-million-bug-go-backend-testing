@@ -45,9 +45,12 @@ func (s *accountService) CreateAccount(ctx context.Context, req model.CreateAcco
 		return nil, model.ErrInvalidAccountType
 	}
 
+	// Validate status
 	status := req.Status
 	if status == "" {
 		status = "active"
+	} else if status != "active" && status != "blocked" {
+		return nil, model.ErrInvalidInput
 	}
 
 	s.logger.WithFields(logrus.Fields{

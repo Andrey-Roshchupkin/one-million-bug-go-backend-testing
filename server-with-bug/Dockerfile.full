@@ -39,4 +39,3 @@ CMD sh -c "mkdir -p $PGDATA /run/postgresql && chown -R postgres:postgres $PGDAT
            psql -U postgres -tc \"SELECT 1 FROM pg_database WHERE datname = 'bank_bug'\" | grep -q 1 || psql -U postgres -c \"CREATE DATABASE bank_bug\" && \
            echo 'PostgreSQL ready. Starting server...' && \
            go run ./cmd/server/main.go"
-

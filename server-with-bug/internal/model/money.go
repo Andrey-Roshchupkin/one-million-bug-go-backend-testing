@@ -3,9 +3,11 @@ package model
 import (
 	"encoding/json"
 	"fmt"
+	"math/big"
+	"strings"
 )
 
-// Money represents money amount in cents (копейки)
+// Money represents money amount in cents
 // 1 dollar = 100 cents
 // Example: 100.50 dollars = 10050 cents
 type Money int64
@@ -18,15 +20,44 @@ func NewMoney(dollars int64, cents int64) Money {
 	return Money(dollars*100 + cents)
 }
 
-// NewMoneyFromFloat creates Money from float64 (for API compatibility)
-// Rounds to nearest cent
-func NewMoneyFromFloat(amount float64) Money {
-	return Money(amount * 100)
+// NewMoneyFromString creates Money from decimal string (e.g., "123.45")
+// Uses math/big for precise conversion to integer cents
+func NewMoneyFromString(s string, decimals int) (Money, error) {
+	s = strings.TrimSpace(s)
+
+	// Create big.Rat from string (strict conversion)
+	r := new(big.Rat)
+	if _, ok := r.SetString(s); !ok {
+		return 0, fmt.Errorf("invalid decimal string: %s", s)
+	}
+
+	// Multiply by 10^decimals
+	mult := new(big.Int).Exp(big.NewInt(10), big.NewInt(int64(decimals)), nil)
+	r.Mul(r, new(big.Rat).SetInt(mult))
+
+	// Convert to integer (will be exact if string is correct)
+	result := new(big.Int)
+	result.Div(r.Num(), r.Denom())
+
+	// Check if result fits in int64
+	if !result.IsInt64() {
+		return 0, fmt.Errorf("value too large for int64: %s", s)
+	}
+
+	return Money(result.Int64()), nil
 }
 
-// ToFloat converts Money to float64 (for JSON/API)
-func (m Money) ToFloat() float64 {
-	return float64(m) / 100.0
+// ToDecimalString converts Money to decimal string (e.g., "123.45")
+// Uses math/big for precise conversion to decimal string
+func (m Money) ToDecimalString(decimals int) string {
+	minor := big.NewInt(int64(m))
+
+	// numerator = minor
+	// denominator = 10^decimals
+	den := new(big.Int).Exp(big.NewInt(10), big.NewInt(int64(decimals)), nil)
+	r := new(big.Rat).SetFrac(minor, den)
+
+	return r.FloatString(decimals) // output with fixed number of decimal places
 }
 
 // Dollars returns dollars part
@@ -95,29 +126,38 @@ func (m Money) Compare(other Money) int {
 	return 0
 }
 
-// MarshalJSON converts Money to float64 for JSON
+// MarshalJSON converts Money to decimal string for JSON
+// Example: Money(12345) -> "123.45"
 func (m Money) MarshalJSON() ([]byte, error) {
-	return json.Marshal(m.ToFloat())
+	return json.Marshal(m.ToDecimalString(2))
 }
 
-// UnmarshalJSON converts float64 from JSON to Money
+// UnmarshalJSON converts decimal string from JSON to Money
+// Example: "123.45" -> Money(12345)
 func (m *Money) UnmarshalJSON(data []byte) error {
-	var f float64
-	if err := json.Unmarshal(data, &f); err != nil {
+	var s string
+	if err := json.Unmarshal(data, &s); err != nil {
 		return err
 	}
-	*m = NewMoneyFromFloat(f)
+
+	money, err := NewMoneyFromString(s, 2)
+	if err != nil {
+		return fmt.Errorf("failed to parse money string %s: %w", s, err)
+	}
+
+	*m = money
 	return nil
 }
 
 // Value implements driver.Valuer for database
 func (m Money) Value() (interface{}, error) {
-	// Convert cents to dollars for DECIMAL(10,2) storage
-	return m.ToFloat(), nil
+	// Store directly as BIGINT (cents) in database
+	return int64(m), nil
 }
 
 // Scan implements sql.Scanner for database
-// PostgreSQL DECIMAL(10,2) is returned as []uint8 (string) or float64 depending on driver
+// PostgreSQL BIGINT is returned as int64 or []uint8 (string representation)
+// All values are stored as cents (int64)
 func (m *Money) Scan(value interface{}) error {
 	if value == nil {
 		*m = 0
@@ -125,29 +165,34 @@ func (m *Money) Scan(value interface{}) error {
 	}
 
 	switch v := value.(type) {
-	case float64:
-		*m = NewMoneyFromFloat(v)
-	case float32:
-		*m = NewMoneyFromFloat(float64(v))
 	case int64:
-		*m = Money(v * 100) // assuming it's stored as dollars
+		*m = Money(v) // Direct assignment - stored as cents
+		return nil
 	case int32:
-		*m = Money(int64(v) * 100)
+		*m = Money(int64(v))
+		return nil
+	case int:
+		*m = Money(int64(v))
+		return nil
 	case []uint8:
-		// PostgreSQL DECIMAL is returned as []uint8 (string)
-		var f float64
-		if _, err := fmt.Sscanf(string(v), "%f", &f); err != nil {
-			return fmt.Errorf("cannot scan %v into Money: %w", value, err)
+		// PostgreSQL may return BIGINT as []uint8 (string representation of integer)
+		// Parse as int64 (cents)
+		var i int64
+		if _, err := fmt.Sscanf(string(v), "%d", &i); err != nil {
+			return fmt.Errorf("cannot scan []uint8 %v into Money (expected int64 string): %w", string(v), err)
 		}
-		*m = NewMoneyFromFloat(f)
+		*m = Money(i)
+		return nil
 	case string:
-		var f float64
-		if _, err := fmt.Sscanf(v, "%f", &f); err != nil {
-			return fmt.Errorf("cannot scan %v into Money: %w", value, err)
+		// PostgreSQL may return BIGINT as string
+		// Parse as int64 (cents)
+		var i int64
+		if _, err := fmt.Sscanf(v, "%d", &i); err != nil {
+			return fmt.Errorf("cannot scan string %s into Money (expected int64 string): %w", v, err)
 		}
-		*m = NewMoneyFromFloat(f)
+		*m = Money(i)
+		return nil
 	default:
-		return fmt.Errorf("cannot scan %T into Money", value)
+		return fmt.Errorf("cannot scan %T into Money (expected int64 or string representation of int64)", value)
 	}
-	return nil
 }

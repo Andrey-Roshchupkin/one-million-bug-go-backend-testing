@@ -45,9 +45,12 @@ func (s *accountService) CreateAccount(ctx context.Context, req model.CreateAcco
 		return nil, model.ErrInvalidAccountType
 	}
 
+	// Validate status
 	status := req.Status
 	if status == "" {
 		status = "active"
+	} else if status != "active" && status != "blocked" {
+		return nil, model.ErrInvalidInput
 	}
 
 	s.logger.WithFields(logrus.Fields{
@@ -63,8 +66,11 @@ func (s *accountService) CreateAccount(ctx context.Context, req model.CreateAcco
 	}
 	defer tx.Rollback()
 
-	// Convert float64 from API to Money (cents)
-	initialBalance := model.NewMoneyFromFloat(req.InitialBalance)
+	// Convert decimal string from API to Money (cents)
+	initialBalance, err := model.NewMoneyFromString(req.InitialBalance, 2)
+	if err != nil {
+		return nil, fmt.Errorf("invalid initialBalance format: %w", err)
+	}
 
 	account := &model.Account{
 		UserID:      req.UserID,

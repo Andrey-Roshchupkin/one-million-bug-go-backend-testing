@@ -1,10 +1,10 @@
 package handler
 
 import (
+	"bank-bug-server-fixed/internal/model"
 	"net/http"
 	"time"
 
-	"bank-bug-server-fixed/internal/model"
 	"github.com/gin-gonic/gin"
 	"github.com/sirupsen/logrus"
 )
@@ -32,7 +32,7 @@ func (h *HealthHandler) SetStartTime(t time.Time) {
 // @Description Returns the health status of the application
 // @Tags health
 // @Produce json
-// @Success 200 {object} main.HealthResponse "Application is healthy"
+// @Success 200 {object} model.HealthResponse "Application is healthy"
 // @Router /health [get]
 func (h *HealthHandler) Health(c *gin.Context) {
 	c.JSON(http.StatusOK, model.HealthResponse{
@@ -41,4 +41,3 @@ func (h *HealthHandler) Health(c *gin.Context) {
 		Uptime:    int(time.Since(h.startTime).Seconds()),
 	})
 }
-

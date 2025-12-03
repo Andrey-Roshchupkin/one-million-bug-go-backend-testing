@@ -10,9 +10,9 @@ type User struct {
 type Account struct {
 	AccountID   int    `json:"account_id" db:"account_id"`
 	UserID      int    `json:"user_id" db:"user_id"`
-	AccountType string `json:"account_type" db:"account_type"` // "debit" or "investment"
-	Balance     Money  `json:"balance" db:"balance"`           // stored in cents
-	Status      string `json:"status" db:"status"`             // "active" or "blocked"
+	AccountType string `json:"account_type" db:"account_type"`                              // "debit" or "investment"
+	Balance     Money  `json:"balance" db:"balance" swaggertype:"string" example:"1000.50"` // stored in cents, serialized as decimal string
+	Status      string `json:"status" db:"status"`                                          // "active" or "blocked"
 }
 
 // Card represents a card linked to an account
@@ -28,8 +28,8 @@ type Transaction struct {
 	TransactionID        int    `json:"transaction_id" db:"transaction_id"`
 	SourceAccountID      int    `json:"source_account_id" db:"source_account_id"`
 	DestinationAccountID int    `json:"destination_account_id" db:"destination_account_id"`
-	Amount               Money  `json:"amount" db:"amount"` // stored in cents
-	Status               string `json:"status" db:"status"` // "pending", "completed", "failed", "returned"
+	Amount               Money  `json:"amount" db:"amount" swaggertype:"string" example:"100.50"` // stored in cents, serialized as decimal string
+	Status               string `json:"status" db:"status"`                                       // "pending", "completed", "failed", "returned"
 	Timestamp            string `json:"timestamp" db:"timestamp"`
 }
 
@@ -49,9 +49,9 @@ type UserWithAccounts struct {
 
 // TransferRequest represents a transfer request
 type TransferRequest struct {
-	SourceCardNumber      string  `json:"sourceCardNumber" binding:"required" example:"1234567890123456"`
-	DestinationCardNumber string  `json:"destinationCardNumber" binding:"required" example:"9876543210987654"`
-	Amount                float64 `json:"amount" binding:"required,gt=0" example:"100.50" minimum:"0.01"`
+	SourceCardNumber      string `json:"sourceCardNumber" binding:"required" example:"1234567890123456"`
+	DestinationCardNumber string `json:"destinationCardNumber" binding:"required" example:"9876543210987654"`
+	Amount                string `json:"amount" binding:"required" example:"100.50"` // Decimal string, e.g., "100.50"
 }
 
 // CreateUserRequest represents a request to create a user
@@ -67,11 +67,11 @@ type CreateUserResponse struct {
 
 // CreateAccountRequest represents a request to create an account
 type CreateAccountRequest struct {
-	UserID         int     `json:"userId" binding:"required" example:"1"`
-	AccountType    string  `json:"accountType" binding:"required,oneof=debit investment" example:"debit" enums:"debit,investment"`
-	InitialBalance float64 `json:"initialBalance" example:"1000.00"` // Will be converted to Money internally
-	CardNumber     string  `json:"cardNumber" binding:"required" example:"1234567890123456"`
-	Status         string  `json:"status" example:"active" enums:"active,blocked"`
+	UserID         int    `json:"userId" binding:"required" example:"1"`
+	AccountType    string `json:"accountType" binding:"required,oneof=debit investment" example:"debit" enums:"debit,investment"`
+	InitialBalance string `json:"initialBalance" binding:"required" example:"1000.00"` // Decimal string, e.g., "1000.00"
+	CardNumber     string `json:"cardNumber" binding:"required" example:"1234567890123456"`
+	Status         string `json:"status" example:"active" enums:"active,blocked"`
 }
 
 // CreateAccountResponse represents a response after creating an account
@@ -83,10 +83,10 @@ type CreateAccountResponse struct {
 
 // GenerateTestDataRequest represents a request to generate test data
 type GenerateTestDataRequest struct {
-	NumberOfUsers   int     `json:"numberOfUsers" example:"5" minimum:"1" maximum:"100"`
-	AccountsPerUser int     `json:"accountsPerUser" example:"2" minimum:"1" maximum:"10"`
-	BalanceMin      float64 `json:"balanceMin" example:"1000" minimum:"0"`
-	BalanceMax      float64 `json:"balanceMax" example:"10000" minimum:"0"`
+	NumberOfUsers   int    `json:"numberOfUsers" example:"5" minimum:"1" maximum:"100"`
+	AccountsPerUser int    `json:"accountsPerUser" example:"2" minimum:"1" maximum:"10"`
+	BalanceMin      string `json:"balanceMin" example:"1000.00"`  // Decimal string
+	BalanceMax      string `json:"balanceMax" example:"10000.00"` // Decimal string
 }
 
 // GenerateTestDataResponse represents a response after generating test data

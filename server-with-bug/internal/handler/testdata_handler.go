@@ -5,6 +5,7 @@ import (
 
 	"bank-bug-server/internal/model"
 	"bank-bug-server/internal/service"
+
 	"github.com/gin-gonic/gin"
 	"github.com/sirupsen/logrus"
 )
@@ -63,4 +64,3 @@ func (h *TestDataHandler) GenerateTestData(c *gin.Context) {
 		Message: "Test data generated successfully",
 	})
 }
-

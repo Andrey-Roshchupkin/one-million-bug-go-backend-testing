@@ -131,7 +131,10 @@ func VerifySchemaSync() error {
 
 // findFirstDifference finds the first position where two strings differ
 func findFirstDifference(s1, s2 string) int {
-	minLen := min(len(s1), len(s2))
+	minLen := len(s1)
+	if len(s2) < minLen {
+		minLen = len(s2)
+	}
 	for i := 0; i < minLen; i++ {
 		if s1[i] != s2[i] {
 			return i

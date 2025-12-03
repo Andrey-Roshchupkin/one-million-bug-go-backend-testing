@@ -30,12 +30,12 @@ func NewAccountHandler(accountService service.AccountService, logger *logrus.Log
 // @Tags accounts
 // @Accept json
 // @Produce json
-// @Param account body main.CreateAccountRequest true "Account data"
-// @Success 201 {object} main.CreateAccountResponse "Account and card created successfully"
-// @Failure 400 {object} main.ErrorResponse "Invalid input"
-// @Failure 404 {object} main.ErrorResponse "User not found"
-// @Failure 409 {object} main.ErrorResponse "Card number already exists"
-// @Failure 500 {object} main.ErrorResponse "Failed to create account/card"
+// @Param account body model.CreateAccountRequest true "Account data"
+// @Success 201 {object} model.CreateAccountResponse "Account and card created successfully"
+// @Failure 400 {object} model.ErrorResponse "Invalid input"
+// @Failure 404 {object} model.ErrorResponse "User not found"
+// @Failure 409 {object} model.ErrorResponse "Card number already exists"
+// @Failure 500 {object} model.ErrorResponse "Failed to create account/card"
 // @Router /accounts [post]
 func (h *AccountHandler) CreateAccount(c *gin.Context) {
 	ctx, cancel := getContextWithTimeout(c)
@@ -62,9 +62,9 @@ func (h *AccountHandler) CreateAccount(c *gin.Context) {
 // @Tags accounts
 // @Produce json
 // @Param accountId path int true "Account ID"
-// @Success 200 {object} main.AccountWithCards "Account details with cards"
-// @Failure 404 {object} main.ErrorResponse "Account not found"
-// @Failure 500 {object} main.ErrorResponse "Failed to get account"
+// @Success 200 {object} model.AccountWithCards "Account details with cards"
+// @Failure 404 {object} model.ErrorResponse "Account not found"
+// @Failure 500 {object} model.ErrorResponse "Failed to get account"
 // @Router /accounts/{accountId} [get]
 func (h *AccountHandler) GetAccountByID(c *gin.Context) {
 	ctx, cancel := getContextWithTimeout(c)
@@ -92,9 +92,9 @@ func (h *AccountHandler) GetAccountByID(c *gin.Context) {
 // @Tags accounts
 // @Produce json
 // @Param cardNumber path string true "Card number"
-// @Success 200 {object} main.AccountWithCards "Account details with cards"
-// @Failure 404 {object} main.ErrorResponse "Card not found"
-// @Failure 500 {object} main.ErrorResponse "Failed to get account by card"
+// @Success 200 {object} model.AccountWithCards "Account details with cards"
+// @Failure 404 {object} model.ErrorResponse "Card not found"
+// @Failure 500 {object} model.ErrorResponse "Failed to get account by card"
 // @Router /accounts/card/{cardNumber} [get]
 func (h *AccountHandler) GetAccountByCardNumber(c *gin.Context) {
 	ctx, cancel := getContextWithTimeout(c)

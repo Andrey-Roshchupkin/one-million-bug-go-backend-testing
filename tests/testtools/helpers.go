@@ -8,10 +8,10 @@ import (
 
 	httptransport "github.com/go-openapi/runtime/client"
 	"github.com/go-openapi/strfmt"
-	"github.com/onsi/gomega"
 
 	"bank-bug-server-tests/client/apiclient"
 	"bank-bug-server-tests/client/apiclient/accounts"
+	"bank-bug-server-tests/client/apiclient/transactions"
 	"bank-bug-server-tests/client/apiclient/users"
 	"bank-bug-server-tests/client/models"
 	"tests/testinfra"
@@ -34,24 +34,21 @@ func CreateAPIClient(env *testinfra.Environment) *apiclient.BankBugAPI {
 // This eliminates code duplication in test setup across all tests
 type TestSetup struct {
 	Env             *testinfra.Environment
-	G               *gomega.WithT
 	Client          *apiclient.BankBugAPI
 	InitialSnapshot map[string]int
 }
 
-// SetupTest creates a complete test setup with environment, gomega, client, and initial DB snapshot
+// SetupTest creates a complete test setup with environment, client, and initial DB snapshot
 // This eliminates the repetitive setup code in every test
-func SetupTest(t *testing.T) *TestSetup {
-	t.Helper()
+func SetupTest(tb testing.TB) *TestSetup {
+	tb.Helper()
 
-	env := testinfra.NewEnvironment(t)
-	g := gomega.NewWithT(t)
+	env := testinfra.NewEnvironment(tb)
 	client := CreateAPIClient(env)
-	initialSnapshot := GetDBSnapshot(t, env.Database.DB())
+	initialSnapshot := GetDBSnapshot(tb, env.Database.DB())
 
 	return &TestSetup{
 		Env:             env,
-		G:               g,
 		Client:          client,
 		InitialSnapshot: initialSnapshot,
 	}
@@ -59,16 +56,14 @@ func SetupTest(t *testing.T) *TestSetup {
 
 // SetupTestWithoutSnapshot creates a test setup without initial DB snapshot
 // Use this when you don't need to track DB changes
-func SetupTestWithoutSnapshot(t *testing.T) *TestSetup {
-	t.Helper()
+func SetupTestWithoutSnapshot(tb testing.TB) *TestSetup {
+	tb.Helper()
 
-	env := testinfra.NewEnvironment(t)
-	g := gomega.NewWithT(t)
+	env := testinfra.NewEnvironment(tb)
 	client := CreateAPIClient(env)
 
 	return &TestSetup{
 		Env:             env,
-		G:               g,
 		Client:          client,
 		InitialSnapshot: nil,
 	}
@@ -76,22 +71,30 @@ func SetupTestWithoutSnapshot(t *testing.T) *TestSetup {
 
 // VerifyNoDBChanges is a convenience method to verify DB hasn't changed
 // Only works if InitialSnapshot was captured
-func (s *TestSetup) VerifyNoDBChanges(t *testing.T) {
-	t.Helper()
+func (s *TestSetup) VerifyNoDBChanges(tb testing.TB) {
+	tb.Helper()
 	if s.InitialSnapshot == nil {
-		t.Fatal("InitialSnapshot is nil, cannot verify DB changes. Use SetupTest() instead of SetupTestWithoutSnapshot()")
+		tb.Fatal("InitialSnapshot is nil, cannot verify DB changes. Use SetupTest() instead of SetupTestWithoutSnapshot()")
 	}
-	finalSnapshot := GetDBSnapshot(t, s.Env.Database.DB())
-	VerifyNoDBChanges(t, s.InitialSnapshot, finalSnapshot)
+	finalSnapshot := GetDBSnapshot(tb, s.Env.Database.DB())
+	VerifyNoDBChanges(tb, s.InitialSnapshot, finalSnapshot)
 }
 
 // CreateTestUser is a helper function to create a test user for use in other tests
-func CreateTestUser(t *testing.T, env *testinfra.Environment) (userID int64, username string) {
-	t.Helper()
+func CreateTestUser(tb testing.TB, env *testinfra.Environment) (userID int64, username string) {
+	tb.Helper()
+
+	username = fmt.Sprintf("test_user_%d", time.Now().UnixNano())
+	return CreateTestUserWithUsername(tb, env, username)
+}
+
+// CreateTestUserWithUsername creates a test user with a specific username
+// This is useful for E2E tests where you need to control the username
+func CreateTestUserWithUsername(tb testing.TB, env *testinfra.Environment, username string) (userID int64, actualUsername string) {
+	tb.Helper()
 
 	client := CreateAPIClient(env)
 
-	username = fmt.Sprintf("test_user_%d", time.Now().UnixNano())
 	params := users.NewPostUsersParams()
 	params.User = &models.MainCreateUserRequest{
 		Username: &username,
@@ -99,19 +102,19 @@ func CreateTestUser(t *testing.T, env *testinfra.Environment) (userID int64, use
 
 	resp, err := client.Users.PostUsers(params)
 	if err != nil {
-		t.Fatalf("failed to create test user: %v", err)
+		tb.Fatalf("failed to create test user: %v", err)
 	}
 
 	if resp == nil || resp.Payload == nil {
-		t.Fatal("create user response is nil")
+		tb.Fatal("create user response is nil")
 	}
 
 	return resp.Payload.UserID, username
 }
 
 // CreateTestAccountWithCard is a helper function to create a test account with card
-func CreateTestAccountWithCard(t *testing.T, env *testinfra.Environment, userID int64, accountType string, initialBalance Money, cardNumber string, status string) (accountID int64, cardID int64) {
-	t.Helper()
+func CreateTestAccountWithCard(tb testing.TB, env *testinfra.Environment, userID int64, accountType string, initialBalance Money, cardNumber string, status string) (accountID int64, cardID int64) {
+	tb.Helper()
 
 	client := CreateAPIClient(env)
 
@@ -127,19 +130,55 @@ func CreateTestAccountWithCard(t *testing.T, env *testinfra.Environment, userID 
 
 	resp, err := client.Accounts.PostAccounts(params)
 	if err != nil {
-		t.Fatalf("failed to create test account: %v", err)
+		tb.Fatalf("failed to create test account: %v", err)
 	}
 
 	if resp == nil || resp.Payload == nil {
-		t.Fatal("create account response is nil")
+		tb.Fatal("create account response is nil")
 	}
 
 	// Get card ID from database (response doesn't include CardID)
 	var dbCardID int64
 	err = env.Database.DB().QueryRow(QuerySelectCardIDByNumber, cardNumber).Scan(&dbCardID)
 	if err != nil {
-		t.Fatalf("failed to get card ID from database: %v", err)
+		tb.Fatalf("failed to get card ID from database: %v", err)
 	}
 
 	return resp.Payload.AccountID, dbCardID
+}
+
+// NewCreateUserParams creates parameters for creating a user
+// This eliminates code duplication in test setup
+func NewCreateUserParams(username string) *users.PostUsersParams {
+	params := users.NewPostUsersParams()
+	params.User = &models.MainCreateUserRequest{
+		Username: &username,
+	}
+	return params
+}
+
+// NewCreateAccountParams creates parameters for creating an account
+// This eliminates code duplication in test setup
+func NewCreateAccountParams(userID int64, accountType, cardNumber, initialBalance, status string) *accounts.PostAccountsParams {
+	params := accounts.NewPostAccountsParams()
+	params.Account = &models.MainCreateAccountRequest{
+		UserID:         &userID,
+		AccountType:    &accountType,
+		CardNumber:     &cardNumber,
+		InitialBalance: initialBalance,
+		Status:         status,
+	}
+	return params
+}
+
+// NewTransferParams creates parameters for a transfer transaction
+// This eliminates code duplication in test setup
+func NewTransferParams(sourceCardNumber, destinationCardNumber, amount string) *transactions.PostTransactionsTransferParams {
+	params := transactions.NewPostTransactionsTransferParams()
+	params.Transfer = &models.MainTransferRequest{
+		SourceCardNumber:      &sourceCardNumber,
+		DestinationCardNumber: &destinationCardNumber,
+		Amount:                &amount,
+	}
+	return params
 }

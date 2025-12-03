@@ -4,7 +4,6 @@ import (
 	"context"
 	"fmt"
 	"math/rand"
-	"time"
 
 	"bank-bug-server/internal/model"
 	"bank-bug-server/internal/repository"
@@ -39,21 +38,24 @@ func (s *testDataService) GenerateTestData(ctx context.Context, req model.Genera
 	if accountsPerUser == 0 {
 		accountsPerUser = 2
 	}
-	balanceMin := req.BalanceMin
-	if balanceMin == 0 {
-		balanceMin = 1000
+	// Parse balance min/max from decimal strings
+	balanceMinMoney, err := model.NewMoneyFromString(req.BalanceMin, 2)
+	if err != nil || balanceMinMoney.IsZero() {
+		balanceMinMoney = model.NewMoney(10, 0) // Default: 10.00
 	}
-	balanceMax := req.BalanceMax
-	if balanceMax == 0 {
-		balanceMax = 10000
+	balanceMaxMoney, err := model.NewMoneyFromString(req.BalanceMax, 2)
+	if err != nil || balanceMaxMoney.IsZero() {
+		balanceMaxMoney = model.NewMoney(100, 0) // Default: 100.00
 	}
+
+	// Convert to int64 for random generation
+	balanceMinCents := int64(balanceMinMoney)
+	balanceMaxCents := int64(balanceMaxMoney)
 
 	s.logger.WithFields(logrus.Fields{
 		"number_of_users":   numberOfUsers,
 		"accounts_per_user": accountsPerUser,
 	}).Info("Generating test data")
-
-	rand.Seed(time.Now().UnixNano())
 
 	for i := 0; i < numberOfUsers; i++ {
 		username := "user_" + uuid.New().String()[:8]
@@ -75,9 +77,13 @@ func (s *testDataService) GenerateTestData(ctx context.Context, req model.Genera
 				accountType = "investment"
 			}
 
-			initialBalanceFloat := balanceMin + rand.Float64()*(balanceMax-balanceMin)
-			initialBalanceFloat = float64(int(initialBalanceFloat*100)) / 100
-			initialBalance := model.NewMoneyFromFloat(initialBalanceFloat)
+			// Generate random balance in cents (integer)
+			balanceRange := balanceMaxCents - balanceMinCents
+			if balanceRange < 0 {
+				balanceRange = 0
+			}
+			randomCents := balanceMinCents + rand.Int63n(balanceRange+1)
+			initialBalance := model.Money(randomCents)
 
 			accountStatus := "active"
 			if i == 0 && j == 1 {
@@ -113,7 +119,7 @@ func (s *testDataService) GenerateTestData(ctx context.Context, req model.Genera
 			s.logger.WithFields(logrus.Fields{
 				"account_id":   accountID,
 				"account_type": accountType,
-				"balance":      initialBalance.ToFloat(),
+				"balance":      initialBalance.ToDecimalString(2),
 				"status":       accountStatus,
 				"card_number":  cardNumber,
 			}).Debug("Created account and card")

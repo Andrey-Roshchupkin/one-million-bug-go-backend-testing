@@ -23,9 +23,9 @@ func NewTransactionHandler(transactionService service.TransactionService, logger
 }
 
 // Transfer handles POST /api/transactions/transfer
-// THIS VERSION CONTAINS A DELIBERATE BUG
+// FIXED VERSION - No vulnerability
 // @Summary Transfer funds between accounts
-// @Description Transfers funds from one account to another. This version contains a vulnerability where blocked accounts still receive funds.
+// @Description Transfers funds from one account to another. Fixed version that properly handles blocked accounts.
 // @Tags transactions
 // @Accept json
 // @Produce json
@@ -47,10 +47,9 @@ func (h *TransactionHandler) Transfer(c *gin.Context) {
 
 	err := h.service.Transfer(ctx, req)
 	if err != nil {
-		// Check if it's the bug case - funds were incorrectly credited
-		if err.Error() != "" && contains(err.Error(), "incorrectly credited") {
-			c.JSON(http.StatusOK, gin.H{
-				"message": "Transaction failed, but funds were returned to source account and incorrectly credited to destination.",
+		if err == model.ErrAccountBlocked {
+			c.JSON(http.StatusBadRequest, model.ErrorResponse{
+				Error: "Transaction failed: destination account is blocked. Funds have been returned to source account.",
 			})
 			return
 		}
