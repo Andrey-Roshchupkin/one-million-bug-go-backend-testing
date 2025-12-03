@@ -20,29 +20,21 @@ tests/
 
 ### Build Test Container
 
-From project root:
+From `tests/` directory:
 
 ```bash
-docker build -f tests/Dockerfile -t bank-bug-tests .
+# First, set up environment (copy env.example to .env and configure SERVER_TYPE)
+cp env.example .env
+# Edit .env and set SERVER_TYPE=fixed or SERVER_TYPE=with-bug
+
+# Then build the container
+docker build -f Dockerfile -t bank-bug-tests ..
 ```
 
 ### Run Tests
 
-Using `.env` file (recommended):
-
 ```bash
-# Copy env.example to .env and set SERVER_TYPE
-cp env.example .env
-
-# Run tests (automatically loads .env)
 docker run --rm -v /var/run/docker.sock:/var/run/docker.sock bank-bug-tests
-```
-
-Or using environment variable directly:
-
-```bash
-docker run --rm -v /var/run/docker.sock:/var/run/docker.sock \
-  -e SERVER_TYPE=fixed bank-bug-tests
 ```
 
 ### Local Development
@@ -53,17 +45,6 @@ From `tests/` directory:
 go mod download
 go test ./tests/...
 ```
-
-## Environment Variables
-
-Copy `env.example` to `.env` and configure:
-
-```bash
-cp env.example .env
-# Edit .env and set SERVER_TYPE=fixed or SERVER_TYPE=with-bug
-```
-
-The `.env` file is automatically loaded by the test infrastructure.
 
 ## Test Types
 
